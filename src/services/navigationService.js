@@ -4,6 +4,22 @@ export function getMenuAccess() {
   return api.get('/navigation/access')
 }
 
+export function saveAccessRole(payload) {
+  return api.post('/navigation/access/roles', payload)
+}
+
+export function deleteAccessRole(roleId) {
+  return api.delete(`/navigation/access/roles/${roleId}`)
+}
+
+export function assignUserAccessRole(userId, payload) {
+  return api.put(`/navigation/access/users/${userId}/role`, payload)
+}
+
+export function bulkAssignUserAccessRole(payload) {
+  return api.post('/navigation/access/users/bulk-role', payload)
+}
+
 export function updateMenuAccess(menuId, payload) {
   return api.put(`/navigation/access/${menuId}`, payload)
 }

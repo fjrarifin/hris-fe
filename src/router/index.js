@@ -669,6 +669,30 @@ const router = createRouter({
           meta: { title: 'Jobdesk & KPI Saya', levels: [3], menuKey: 'staff-talent' },
         },
         {
+          path: 'staff/payslips',
+          name: 'staff-payslips',
+          component: () => import('../views/StaffPayslipView.vue'),
+          meta: { title: 'Riwayat & Slip Gaji', levels: [3], menuKey: 'staff-payslips' },
+        },
+        {
+          path: 'staff/career',
+          name: 'staff-career',
+          component: () => import('../views/StaffCareerView.vue'),
+          meta: { title: 'Riwayat Karir', levels: [3], menuKey: 'staff-career' },
+        },
+        {
+          path: 'staff/letters',
+          name: 'staff-letters',
+          component: () => import('../views/StaffLetterView.vue'),
+          meta: { title: 'Surat Keterangan Kerja', levels: [3], menuKey: 'staff-letters' },
+        },
+        {
+          path: 'staff/overtime-history',
+          name: 'staff-overtime-history',
+          component: () => import('../views/StaffOvertimeHistoryView.vue'),
+          meta: { title: 'Rekap Lembur Saya', levels: [3], menuKey: 'staff-overtime-history' },
+        },
+        {
           path: 'staff/kpi-templates',
           name: 'staff-kpi-templates',
           component: StaffKpiTemplateView,
@@ -685,10 +709,16 @@ const router = createRouter({
           meta: { title: 'Ubah Password', passwordChange: true },
         },
         {
+          path: 'access/roles',
+          name: 'role-master',
+          component: () => import('../views/RoleMasterView.vue'),
+          meta: { title: 'Role Master', levels: [0], menuKey: 'role-master' },
+        },
+        {
           path: 'access/menus',
           name: 'menu-access',
           component: MenuAccessView,
-          meta: { title: 'Akses Menu', levels: [0], menuKey: 'menu-access' },
+          meta: { title: 'Role Akses', levels: [0], menuKey: 'menu-access' },
         },
         {
           path: 'it/audit-logs',

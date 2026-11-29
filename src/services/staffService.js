@@ -231,3 +231,65 @@ export function unassignStaffKpiTemplate(assignmentId) {
   return api.delete(`/staff/kpi-templates/assignments/${assignmentId}`)
 }
 
+export function verifyStaffPayslipAccess(password) {
+  return api.post('/staff/payslips/verify', { password })
+}
+
+export function verifyStaffPayslipOtp(challengeToken, otp) {
+  return api.post('/staff/payslips/verify-otp', {
+    challenge_token: challengeToken,
+    otp,
+  })
+}
+
+export function lockStaffPayslipAccess(unlockToken) {
+  return api.post(
+    '/staff/payslips/lock',
+    {},
+    unlockToken ? { headers: { 'X-Payslip-Unlock-Token': unlockToken } } : undefined,
+  )
+}
+
+export function getStaffPayslips(params, unlockToken) {
+  return api.get('/staff/payslips', {
+    params,
+    headers: unlockToken ? { 'X-Payslip-Unlock-Token': unlockToken } : undefined,
+  })
+}
+
+export function getStaffPayslipDetail(id, unlockToken) {
+  return api.get(`/staff/payslips/${id}`, {
+    headers: unlockToken ? { 'X-Payslip-Unlock-Token': unlockToken } : undefined,
+  })
+}
+
+export function downloadStaffPayslipPdf(id, unlockToken) {
+  return api.get(`/staff/payslips/${id}/pdf`, {
+    headers: unlockToken ? { 'X-Payslip-Unlock-Token': unlockToken } : undefined,
+  })
+}
+
+export function createStaffPayslipInquiry(id, payload) {
+  return api.post(`/staff/payslips/${id}/inquiries`, payload)
+}
+
+export function getStaffCareerTimeline() {
+  return api.get('/staff/career')
+}
+
+export function getStaffLetters() {
+  return api.get('/staff/letters')
+}
+
+export function createStaffLetter(payload) {
+  return api.post('/staff/letters', payload)
+}
+
+export function downloadStaffLetterPdf(id) {
+  return api.get(`/staff/letters/${id}/pdf`)
+}
+
+export function getStaffOvertimeHistory(params) {
+  return api.get('/staff/overtime-history', { params })
+}
+

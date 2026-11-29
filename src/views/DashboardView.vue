@@ -705,6 +705,111 @@ onMounted(loadDashboard)
           compact
         />
       </div>
+
+      <!-- Ringkasan Bulan Berjalan & Layanan Mandiri -->
+      <UCard v-if="dashboard.monthly_insights">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-base font-semibold text-highlighted">Ringkasan Bulan Berjalan</h3>
+              <UBadge color="primary" variant="subtle" size="xs">
+                {{ formatDate(dashboard.monthly_insights.period_start) }} –
+                {{ formatDate(dashboard.monthly_insights.period_end) }}
+              </UBadge>
+            </div>
+            <p class="mt-1 text-xs text-muted">
+              Pantau lembur disetujui, pengajuan aktif, dan akses cepat ke slip gaji, riwayat karir, serta surat keterangan.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <UButton
+              to="/staff/payslips"
+              size="sm"
+              color="primary"
+              variant="soft"
+              icon="i-lucide-wallet-cards"
+              label="Slip Gaji"
+            />
+            <UButton
+              to="/staff/career"
+              size="sm"
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-trending-up"
+              label="Riwayat Karir"
+            />
+            <UButton
+              to="/staff/letters"
+              size="sm"
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-file-badge"
+              label="Surat Keterangan"
+            />
+            <UButton
+              to="/staff/overtime-history"
+              size="sm"
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-clock-4"
+              label="Rekap Lembur"
+            />
+          </div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div class="rounded-xl border border-default bg-elevated/30 p-3.5">
+            <div class="text-xs text-muted">Lembur Disetujui</div>
+            <div class="mt-1 text-lg font-bold text-highlighted">
+              {{ dashboard.monthly_insights.approved_overtime_hours }} jam
+            </div>
+            <div class="mt-0.5 text-xs text-muted">
+              {{ dashboard.monthly_insights.approved_overtime_count }} pengajuan
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-default bg-elevated/30 p-3.5">
+            <div class="text-xs text-muted">Cuti &amp; Izin Periode Ini</div>
+            <div class="mt-1 text-lg font-bold text-highlighted">
+              {{
+                dashboard.monthly_insights.approved_leave_count +
+                dashboard.monthly_insights.approved_permission_count
+              }}
+            </div>
+            <div class="mt-0.5 text-xs text-muted">
+              {{ dashboard.monthly_insights.approved_leave_count }} cuti ·
+              {{ dashboard.monthly_insights.approved_permission_count }} izin/sakit
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-default bg-elevated/30 p-3.5">
+            <div class="text-xs text-muted">Menunggu Persetujuan</div>
+            <div class="mt-1 text-lg font-bold text-highlighted">
+              {{ dashboard.monthly_insights.pending_requests_count }}
+            </div>
+            <div class="mt-0.5 text-xs text-muted">Pengajuan aktif Anda</div>
+          </div>
+
+          <div class="rounded-xl border border-default bg-elevated/30 p-3.5">
+            <div class="text-xs text-muted">Slip Gaji Terbaru</div>
+            <div class="mt-1 text-sm font-bold text-highlighted">
+              {{
+                dashboard.monthly_insights.latest_payslip
+                  ? dashboard.monthly_insights.latest_payslip.period_label
+                  : 'Belum dirilis'
+              }}
+            </div>
+            <div class="mt-0.5 text-xs text-muted">
+              {{
+                dashboard.monthly_insights.latest_payslip
+                  ? 'Tersedia (terproteksi password)'
+                  : 'Menunggu rilis HR'
+              }}
+            </div>
+          </div>
+        </div>
+      </UCard>
     </div>
 
     <div v-else-if="!isHr" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
