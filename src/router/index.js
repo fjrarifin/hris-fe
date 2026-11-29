@@ -690,7 +690,7 @@ const router = createRouter({
           path: 'staff/overtime-history',
           name: 'staff-overtime-history',
           component: () => import('../views/StaffOvertimeHistoryView.vue'),
-          meta: { title: 'Rekap Lembur Saya', levels: [3], menuKey: 'staff-overtime-history' },
+          meta: { title: 'Lembur Saya', levels: [3], menuKey: 'staff-overtime-history' },
         },
         {
           path: 'staff/kpi-templates',
@@ -709,16 +709,10 @@ const router = createRouter({
           meta: { title: 'Ubah Password', passwordChange: true },
         },
         {
-          path: 'access/roles',
-          name: 'role-master',
-          component: () => import('../views/RoleMasterView.vue'),
-          meta: { title: 'Role Master', levels: [0], menuKey: 'role-master' },
-        },
-        {
           path: 'access/menus',
           name: 'menu-access',
           component: MenuAccessView,
-          meta: { title: 'Role Akses', levels: [0], menuKey: 'menu-access' },
+          meta: { title: 'Akses Menu', levels: [0], menuKey: 'menu-access' },
         },
         {
           path: 'it/audit-logs',
