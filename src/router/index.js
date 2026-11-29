@@ -61,6 +61,7 @@ import StaffTalentView from '../views/StaffTalentView.vue'
 import StaffKpiTemplateView from '../views/StaffKpiTemplateView.vue'
 import HrMasterOrgStructureView from '../views/HrMasterOrgStructureView.vue'
 import HrLeaveBalanceView from '../views/HrLeaveBalanceView.vue'
+import RoleMasterView from '../views/RoleMasterView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -709,10 +710,16 @@ const router = createRouter({
           meta: { title: 'Ubah Password', passwordChange: true },
         },
         {
+          path: 'access/roles',
+          name: 'role-master',
+          component: RoleMasterView,
+          meta: { title: 'Role Master', levels: [0], menuKey: 'role-master' },
+        },
+        {
           path: 'access/menus',
           name: 'menu-access',
           component: MenuAccessView,
-          meta: { title: 'Akses Menu', levels: [0], menuKey: 'menu-access' },
+          meta: { title: 'Role Akses', levels: [0], menuKey: 'menu-access' },
         },
         {
           path: 'it/audit-logs',
