@@ -577,7 +577,7 @@ onBeforeUnmount(() => {
       @click.self="verifyModal.open = false"
     >
       <div class="ess-modal-panel relative w-full max-w-md">
-        <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
+        <div class="ess-modal-header items-start">
           <div>
             <div class="flex items-center gap-2">
               <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -598,70 +598,72 @@ onBeforeUnmount(() => {
           <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" @click="verifyModal.open = false" />
         </div>
 
-        <form v-if="verifyModal.step === 1" class="mt-4 space-y-4" @submit.prevent="submitVerify">
-          <div>
-            <label class="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200" for="payslip-password">
-              Password Akun
-            </label>
-            <input
-              id="payslip-password"
-              v-model="verifyModal.password"
-              type="password"
-              autocomplete="current-password"
-              placeholder="Masukkan password Anda"
-              class="ess-input"
-            />
-          </div>
+        <div class="ess-modal-body">
+          <form v-if="verifyModal.step === 1" class="space-y-4" @submit.prevent="submitVerify">
+            <div>
+              <label class="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200" for="payslip-password">
+                Password Akun
+              </label>
+              <input
+                id="payslip-password"
+                v-model="verifyModal.password"
+                type="password"
+                autocomplete="current-password"
+                placeholder="Masukkan password Anda"
+                class="ess-input"
+              />
+            </div>
 
-          <div class="flex justify-end gap-2">
-            <button type="button" class="ess-secondary-btn" @click="verifyModal.open = false">Batal</button>
-            <button type="submit" class="ess-primary-btn" :disabled="verifyModal.submitting">
-              {{ verifyModal.submitting ? 'Memproses...' : 'Lanjut & Kirim OTP' }}
-            </button>
-          </div>
-        </form>
-
-        <form v-else class="mt-4 space-y-4" @submit.prevent="submitVerifyOtp">
-          <div class="flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-900 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200">
-            <UIcon
-              :name="verifyModal.channel === 'whatsapp' ? 'i-lucide-message-circle' : 'i-lucide-mail'"
-              class="size-4 shrink-0"
-            />
-            <span>
-              OTP dikirim ke
-              <strong>{{ verifyModal.channel === 'whatsapp' ? 'WhatsApp' : 'Email' }}</strong>
-              ({{ verifyModal.maskedDestination }}) · Berlaku 5 menit.
-            </span>
-          </div>
-
-          <div>
-            <label class="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200" for="payslip-otp">
-              Kode OTP (6 Digit)
-            </label>
-            <input
-              id="payslip-otp"
-              v-model="verifyModal.otp"
-              type="text"
-              inputmode="numeric"
-              maxlength="6"
-              autocomplete="one-time-code"
-              placeholder="123456"
-              class="ess-input text-center font-mono text-lg tracking-[0.35em]"
-            />
-          </div>
-
-          <div class="flex items-center justify-between gap-2">
-            <button type="button" class="text-xs font-semibold text-slate-500 hover:text-slate-900" @click="backToPasswordStep">
-              ← Kembali
-            </button>
-            <div class="flex gap-2">
+            <div class="flex justify-end gap-2 pt-1">
               <button type="button" class="ess-secondary-btn" @click="verifyModal.open = false">Batal</button>
               <button type="submit" class="ess-primary-btn" :disabled="verifyModal.submitting">
-                {{ verifyModal.submitting ? 'Memverifikasi...' : 'Verifikasi & Buka' }}
+                {{ verifyModal.submitting ? 'Memproses...' : 'Lanjut & Kirim OTP' }}
               </button>
             </div>
-          </div>
-        </form>
+          </form>
+
+          <form v-else class="space-y-4" @submit.prevent="submitVerifyOtp">
+            <div class="flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-900 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200">
+              <UIcon
+                :name="verifyModal.channel === 'whatsapp' ? 'i-lucide-message-circle' : 'i-lucide-mail'"
+                class="size-4 shrink-0"
+              />
+              <span>
+                OTP dikirim ke
+                <strong>{{ verifyModal.channel === 'whatsapp' ? 'WhatsApp' : 'Email' }}</strong>
+                ({{ verifyModal.maskedDestination }}) · Berlaku 5 menit.
+              </span>
+            </div>
+
+            <div>
+              <label class="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200" for="payslip-otp">
+                Kode OTP (6 Digit)
+              </label>
+              <input
+                id="payslip-otp"
+                v-model="verifyModal.otp"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                autocomplete="one-time-code"
+                placeholder="123456"
+                class="ess-input text-center font-mono text-lg tracking-[0.35em]"
+              />
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button type="button" class="text-xs font-semibold text-slate-500 hover:text-slate-900" @click="backToPasswordStep">
+                ← Kembali
+              </button>
+              <div class="flex gap-2">
+                <button type="button" class="ess-secondary-btn" @click="verifyModal.open = false">Batal</button>
+                <button type="submit" class="ess-primary-btn" :disabled="verifyModal.submitting">
+                  {{ verifyModal.submitting ? 'Memverifikasi...' : 'Verifikasi & Buka' }}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
 
@@ -673,8 +675,8 @@ onBeforeUnmount(() => {
       aria-modal="true"
       @click.self="detailModal.open = false"
     >
-      <div class="ess-modal-panel relative max-h-[90vh] w-full max-w-4xl overflow-y-auto">
-        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
+      <div class="ess-modal-panel relative max-h-[90vh] w-full !max-w-4xl">
+        <div class="ess-modal-header items-start">
           <div>
             <h3 class="text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
               Rincian Slip Gaji {{ detailModal.data?.period_label || '' }}
@@ -698,12 +700,13 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
+        <div class="ess-modal-body">
         <div v-if="detailModal.loading" class="py-14 text-center">
           <UIcon name="i-lucide-loader-circle" class="mx-auto size-7 animate-spin text-blue-600" />
           <p class="mt-3 text-sm text-slate-500">Memuat rincian slip gaji...</p>
         </div>
 
-        <div v-else-if="detailModal.data" class="mt-5 space-y-5">
+        <div v-else-if="detailModal.data" class="space-y-5">
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/30">
               <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Pendapatan</div>
@@ -841,6 +844,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
           </div>
+        </div>
         </div>
       </div>
     </div>
