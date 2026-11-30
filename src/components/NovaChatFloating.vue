@@ -236,7 +236,7 @@ watch(
 </script>
 
 <template>
-  <div v-if="visible" class="fixed bottom-5 right-5 z-50 flex flex-col items-end">
+  <div v-if="visible" class="fixed bottom-20 right-4 z-40 flex flex-col items-end lg:bottom-6 lg:right-6">
     <Transition
       enter-active-class="transition duration-200 ease-out"
       enter-from-class="translate-y-3 scale-95 opacity-0"
@@ -246,13 +246,13 @@ watch(
       <section
         v-if="isOpen"
         aria-label="Room Chat Nova HRIS"
-        class="mb-3 flex h-[34rem] max-h-[calc(100vh-6.5rem)] w-[23rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-default bg-default shadow-2xl sm:w-[25.5rem]"
+        class="mb-3 flex h-[32rem] max-h-[calc(100dvh-10.5rem)] w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-default bg-default shadow-2xl sm:w-[25rem] lg:h-[34rem] lg:max-h-[calc(100dvh-6.5rem)]"
       >
         <!-- Header -->
         <header class="flex items-center justify-between gap-3 border-b border-default bg-elevated px-4 py-3">
           <div class="flex min-w-0 items-center gap-3">
             <div class="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-sm">
-              <UIcon name="i-lucide-sparkles" class="size-5" />
+              <UIcon name="i-lucide-message-circle" class="size-5" />
               <span
                 class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-default bg-emerald-500"
                 title="Online"
@@ -457,14 +457,14 @@ watch(
       type="button"
       :aria-expanded="isOpen"
       :aria-label="isOpen ? 'Tutup chat Nova' : 'Chat dengan Nova AI HRIS'"
-      class="group relative flex items-center gap-2.5 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-white shadow-xl ring-1 ring-white/15 transition duration-200 hover:-translate-y-0.5 hover:shadow-2xl active:translate-y-0"
+      class="group relative flex items-center gap-2 rounded-full bg-blue-700 px-3.5 py-2.5 text-sm font-semibold text-white shadow-lg ring-1 ring-white/15 transition duration-200 hover:-translate-y-0.5 hover:bg-blue-800 hover:shadow-xl active:translate-y-0 sm:px-4 sm:py-3"
       @click="toggleChat"
     >
       <span class="relative flex size-6 items-center justify-center rounded-full bg-white/15">
-        <UIcon :name="isOpen ? 'i-lucide-x' : 'i-lucide-sparkles'" class="size-4 transition-transform duration-200 group-hover:scale-110" />
+        <UIcon :name="isOpen ? 'i-lucide-x' : 'i-lucide-message-circle'" class="size-4 transition-transform duration-200 group-hover:scale-110" />
         <span
           v-if="!isOpen"
-          class="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-primary bg-emerald-400"
+          class="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-blue-700 bg-emerald-400"
         />
       </span>
       <span class="hidden sm:inline">{{ isOpen ? 'Tutup Nova' : 'Tanya Nova' }}</span>

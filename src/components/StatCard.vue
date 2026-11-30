@@ -32,29 +32,27 @@ defineEmits(['click'])
     "
     @click="$emit('click')"
   >
-    <UCard
-      :class="[
-        props.to || props.clickable ? 'h-full transition hover:border-primary/50' : '',
-        props.compact ? 'h-full' : '',
-      ]"
+    <div
+      class="h-full rounded-xl border border-default bg-default p-4 shadow-xs transition sm:p-5"
+      :class="props.to || props.clickable ? 'hover:border-primary/50 hover:shadow-sm' : ''"
     >
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <p class="text-sm text-muted">{{ title }}</p>
+          <p class="text-xs font-semibold uppercase tracking-wide text-muted">{{ title }}</p>
           <p
-            class="mt-2 font-semibold text-highlighted"
+            class="mt-2 font-bold tabular-nums text-highlighted"
             :class="props.compact ? 'text-2xl sm:text-3xl' : 'text-3xl'"
           >
             {{ value }}
           </p>
         </div>
 
-        <UBadge :color="color" variant="subtle" :label="badge" />
+        <UBadge v-if="badge" :color="color" variant="subtle" :label="badge" />
       </div>
 
-      <p class="text-sm text-muted" :class="props.compact ? 'mt-4 line-clamp-2' : 'mt-5'">
+      <p v-if="description" class="text-xs text-muted" :class="props.compact ? 'mt-3 line-clamp-2' : 'mt-4'">
         {{ description }}
       </p>
-    </UCard>
+    </div>
   </component>
 </template>

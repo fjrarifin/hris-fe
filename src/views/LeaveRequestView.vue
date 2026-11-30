@@ -8,12 +8,14 @@ const data = ref({ balance: {}, leave_types: {}, requests: [] })
 const form = reactive({ leave_type: 'cuti_tahunan', start_date: '', end_date: '', reason: '' })
 const loading = ref(true)
 const saving = ref(false)
+const formOpen = ref(false)
 const message = ref('')
 const errorMessage = ref('')
+
 const balanceCards = computed(() => [
-  { label: 'Total Accrual', value: data.value.balance.total || 0 },
-  { label: 'Sudah Digunakan', value: data.value.balance.used || 0 },
-  { label: 'Saldo Tersedia', value: data.value.balance.available || 0 },
+  { label: 'Tersedia', value: data.value.balance.available || 0, highlight: true },
+  { label: 'Terpakai', value: data.value.balance.used || 0, highlight: false },
+  { label: 'Total Hak', value: data.value.balance.total || 0, highlight: false },
 ])
 
 const selectedLeaveLabel = computed(() => {
@@ -49,6 +51,7 @@ async function submit() {
     form.start_date = ''
     form.end_date = ''
     form.reason = ''
+    formOpen.value = false
     await load()
   } catch (error) {
     errorMessage.value = apiError(error)
@@ -79,145 +82,163 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="recruitment-page space-y-6 p-4 sm:p-6 lg:p-8">
-    <div>
-      <h2 class="text-2xl font-semibold text-highlighted">Pengajuan Cuti</h2>
-      <p class="mt-1 text-sm text-muted">Ajukan cuti maksimal 5 hari untuk satu pengajuan.</p>
-    </div>
+  <section class="ess-page space-y-5">
+    <header class="ess-header">
+      <div>
+        <h2 class="ess-title">Cuti</h2>
+        <p class="ess-subtitle">Ajukan cuti maksimal 5 hari untuk satu pengajuan.</p>
+      </div>
+      <button type="button" class="ess-primary-btn" @click="formOpen = true">
+        <UIcon name="i-lucide-plus" class="size-4" />
+        <span>Ajukan Cuti</span>
+      </button>
+    </header>
 
     <AlertToastBridge :message="message" :error="errorMessage" />
 
-    <div class="grid gap-4 sm:grid-cols-3">
-      <UCard v-for="card in balanceCards" :key="card.label">
-        <p class="text-sm text-muted">{{ card.label }}</p>
-        <p class="mt-2 text-3xl font-semibold text-highlighted">{{ card.value }}</p>
-      </UCard>
+    <!-- Balance Strip -->
+    <div class="ess-balance-strip">
+      <div v-for="card in balanceCards" :key="card.label" class="ess-balance-cell">
+        <p :class="['ess-balance-value', card.highlight && 'ess-balance-value--brand']">
+          {{ card.value }}
+        </p>
+        <p class="ess-balance-label">{{ card.label }}</p>
+      </div>
     </div>
 
-    <UCard title="Ajukan Cuti Baru">
-      <form class="grid gap-4 lg:grid-cols-2" @submit.prevent="submit">
-        <label class="text-sm text-muted">
-          Jenis Cuti
-          <select
-            v-model="form.leave_type"
-            class="mt-2 w-full rounded-lg border border-default bg-default p-2.5 text-highlighted"
-          >
-            <option v-for="(label, value) in data.leave_types" :key="value" :value="value">
-              {{ label }}
-            </option>
-          </select>
-          <div
-            v-if="isNormatif"
-            class="mt-2 flex items-center gap-2 text-xs text-muted"
-            :title="`Cuti normatif: jenis cuti yang tidak dapat dihindari, mis. meninggal keluarga dekat, melahirkan, dan kejadian lain di luar hak cuti tahunan.`"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              class="h-4 w-4 flex-shrink-0"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                fill-rule="evenodd"
-                d="M18 10A8 8 0 11 2 10a8 8 0 0116 0zm-9-4a1 1 0 112 0v1a1 1 0 11-2 0V6zm1 3a1 1 0 00-.993.883L9 10v3a1 1 0 001.993.117L11 13v-3a1 1 0 00-1-1z"
-                clip-rule="evenodd"
+    <!-- History List (List-First) -->
+    <div>
+      <h3 class="mb-3 text-sm font-bold text-highlighted">Riwayat Pengajuan</h3>
+      <div class="ess-grouped-list">
+        <div v-if="loading" class="px-5 py-10 text-center text-sm text-muted">
+          Memuat riwayat cuti...
+        </div>
+        <div v-else-if="!data.requests.length" class="px-5 py-10 text-center text-sm text-muted">
+          Belum ada pengajuan cuti.
+        </div>
+        <article
+          v-else
+          v-for="item in data.requests"
+          :key="item.id"
+          class="ess-grouped-item flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+        >
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="text-sm font-semibold text-highlighted">
+                {{ data.leave_types[item.leave_type] || item.leave_type }}
+              </p>
+              <UBadge
+                :color="statusColor(item.status)"
+                variant="subtle"
+                size="sm"
+                :label="
+                  item.status === 'pending' && item.pending_with
+                    ? `Menunggu ${item.pending_with}`
+                    : statusLabel(item.status)
+                "
               />
-            </svg>
-            <span>
-              Cuti normatif: jenis cuti yang tidak dapat dihindari (mis. meninggal keluarga dekat,
-              cuti melahirkan), bukan bagian dari hak cuti tahunan.
-            </span>
+            </div>
+            <p class="text-xs font-medium text-muted">
+              {{ formatDate(item.start_date) }} - {{ formatDate(item.end_date) }}
+            </p>
+            <p v-if="item.reason" class="text-sm text-toned">{{ item.reason }}</p>
+            <div
+              v-if="item.status === 'rejected'"
+              class="space-y-0.5 pt-1 text-xs font-medium text-rose-600 dark:text-rose-400"
+            >
+              <p v-if="item.rejected_by_name">
+                Ditolak oleh: <span class="font-semibold">{{ item.rejected_by_name }}</span>
+              </p>
+              <p v-if="item.reject_reason" class="italic">Alasan: {{ item.reject_reason }}</p>
+            </div>
           </div>
-        </label>
-        <label class="text-sm text-muted">
-          Alasan
-          <input
-            v-model="form.reason"
-            class="mt-2 w-full rounded-lg border border-default bg-default p-2.5 text-highlighted"
-            required
-          />
-        </label>
-        <label class="text-sm text-muted">
-          Tanggal Mulai
-          <input
-            v-model="form.start_date"
-            type="date"
-            class="mt-2 w-full rounded-lg border border-default bg-default p-2.5 text-highlighted"
-            required
-          />
-        </label>
-        <label class="text-sm text-muted">
-          Tanggal Selesai
-          <input
-            v-model="form.end_date"
-            type="date"
-            class="mt-2 w-full rounded-lg border border-default bg-default p-2.5 text-highlighted"
-            required
-          />
-        </label>
-        <UButton
-          type="submit"
-          label="Kirim Pengajuan"
-          :loading="saving"
-          class="lg:col-span-2 lg:w-fit"
-        />
-      </form>
-    </UCard>
 
-    <UCard title="Riwayat Cuti">
-      <div v-if="loading" class="py-8 text-center text-sm text-muted">Memuat riwayat...</div>
-      <div v-else class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="text-left text-muted">
-            <tr>
-              <th class="p-3">Jenis</th>
-              <th class="p-3">Periode</th>
-              <th class="p-3">Alasan</th>
-              <th class="p-3">Status</th>
-              <th class="p-3">Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in data.requests" :key="item.id" class="border-t border-default">
-              <td class="p-3">{{ data.leave_types[item.leave_type] || item.leave_type }}</td>
-              <td class="p-3">
-                {{ formatDate(item.start_date) }} - {{ formatDate(item.end_date) }}
-              </td>
-              <td class="p-3">{{ item.reason || '-' }}</td>
-              <td class="p-3">
-                <div class="flex flex-col items-start gap-1">
-                  <UBadge
-                    :color="statusColor(item.status)"
-                    variant="subtle"
-                    :label="item.status === 'pending' && item.pending_with ? `Menunggu ${item.pending_with}` : statusLabel(item.status)"
-                  />
-                  <div v-if="item.status === 'rejected'" class="text-xs text-rose-600 dark:text-rose-400 font-medium space-y-0.5">
-                    <p v-if="item.rejected_by_name">Ditolak oleh: <span class="font-semibold">{{ item.rejected_by_name }}</span></p>
-                    <p v-if="item.reject_reason" class="italic">Alasan: {{ item.reject_reason }}</p>
-                  </div>
-                  <div v-else-if="item.status === 'pending' && item.pending_with" class="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                    Menunggu persetujuan: {{ item.pending_with }}
-                  </div>
-                </div>
-              </td>
-              <td class="p-3">
-                <UButton
-                  v-if="item.status === 'pending'"
-                  color="error"
-                  variant="ghost"
-                  size="sm"
-                  label="Batalkan"
-                  @click="remove(item.id)"
-                />
-              </td>
-            </tr>
-            <tr v-if="!data.requests.length">
-              <td colspan="5" class="p-6 text-center text-muted">Belum ada pengajuan cuti.</td>
-            </tr>
-          </tbody>
-        </table>
+          <div v-if="item.status === 'pending'" class="shrink-0">
+            <UButton
+              color="error"
+              variant="soft"
+              size="xs"
+              label="Batalkan"
+              @click="remove(item.id)"
+            />
+          </div>
+        </article>
       </div>
-    </UCard>
+    </div>
+
+    <!-- Form Modal -->
+    <div
+      v-if="formOpen"
+      class="ess-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Ajukan Cuti Baru"
+      @click.self="formOpen = false"
+    >
+      <div class="ess-modal-panel">
+        <div class="ess-modal-header">
+          <div>
+            <h3 class="text-base font-bold text-highlighted">Ajukan Cuti</h3>
+            <p class="text-xs text-muted">Isi jenis cuti, periode tanggal, dan alasan pengajuan.</p>
+          </div>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-x"
+            size="sm"
+            aria-label="Tutup"
+            @click="formOpen = false"
+          />
+        </div>
+
+        <form class="ess-modal-body space-y-4" @submit.prevent="submit">
+          <label class="block text-sm font-medium text-toned">
+            Jenis Cuti
+            <select v-model="form.leave_type" class="ess-input mt-1.5">
+              <option v-for="(label, value) in data.leave_types" :key="value" :value="value">
+                {{ label }}
+              </option>
+            </select>
+            <p
+              v-if="isNormatif"
+              class="mt-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:border-blue-800/50 dark:bg-blue-950/40 dark:text-blue-200"
+            >
+              Cuti normatif adalah cuti khusus (mis. meninggal keluarga dekat, cuti melahirkan) di
+              luar hak cuti tahunan.
+            </p>
+          </label>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="block text-sm font-medium text-toned">
+              Tanggal Mulai
+              <input v-model="form.start_date" type="date" class="ess-input mt-1.5" required />
+            </label>
+            <label class="block text-sm font-medium text-toned">
+              Tanggal Selesai
+              <input v-model="form.end_date" type="date" class="ess-input mt-1.5" required />
+            </label>
+          </div>
+
+          <label class="block text-sm font-medium text-toned">
+            Alasan
+            <textarea
+              v-model="form.reason"
+              rows="3"
+              placeholder="Tuliskan alasan cuti Anda"
+              class="ess-input mt-1.5"
+              required
+            ></textarea>
+          </label>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" class="ess-secondary-btn" @click="formOpen = false">Batal</button>
+            <button type="submit" class="ess-primary-btn" :disabled="saving">
+              <UIcon v-if="saving" name="i-lucide-loader-circle" class="size-4 animate-spin" />
+              <span>{{ saving ? 'Mengirim...' : 'Kirim Pengajuan' }}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </section>
 </template>

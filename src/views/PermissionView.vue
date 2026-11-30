@@ -8,6 +8,7 @@ const requests = ref([])
 const form = reactive({ type: 'izin', start_date: '', end_date: '', reason: '', document: null })
 const loading = ref(true)
 const saving = ref(false)
+const formOpen = ref(false)
 const message = ref('')
 const errorMessage = ref('')
 const todayDate = new Date().toISOString().slice(0, 10)
@@ -25,6 +26,17 @@ const isImageDocument = computed(() => {
   const urlWithoutQuery = documentPreview.url.split('?')[0]
   const ext = urlWithoutQuery.split('.').pop()?.toLowerCase()
   return ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(ext)
+})
+
+const summaryStats = computed(() => {
+  const total = requests.value.length
+  const pending = requests.value.filter((r) => r.status === 'pending').length
+  const approved = requests.value.filter((r) => r.status === 'approved').length
+  return [
+    { label: 'Disetujui', value: approved, highlight: true },
+    { label: 'Menunggu', value: pending, highlight: false },
+    { label: 'Total Pengajuan', value: total, highlight: false },
+  ]
 })
 
 function openDocumentPreview(item) {
@@ -79,6 +91,7 @@ async function submit() {
     form.end_date = ''
     form.reason = ''
     form.document = null
+    formOpen.value = false
     await load()
   } catch (error) {
     errorMessage.value = apiError(error)
@@ -117,207 +130,270 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="recruitment-page space-y-6 p-4 sm:p-6 lg:p-8">
-    <div>
-      <h2 class="text-2xl font-semibold text-highlighted">Izin / Sakit</h2>
-      <p class="mt-1 text-sm text-muted">Ajukan izin atau sakit kepada atasan langsung Anda.</p>
-    </div>
+  <section class="ess-page space-y-5">
+    <header class="ess-header">
+      <div>
+        <h2 class="ess-title">Izin / Sakit</h2>
+        <p class="ess-subtitle">Ajukan izin atau sakit kepada atasan langsung Anda.</p>
+      </div>
+      <button type="button" class="ess-primary-btn" @click="formOpen = true">
+        <UIcon name="i-lucide-plus" class="size-4" />
+        <span>Ajukan Izin / Sakit</span>
+      </button>
+    </header>
 
     <AlertToastBridge :message="message" :error="errorMessage" />
 
-    <UCard title="Pengajuan Baru">
-      <form class="grid gap-4 lg:grid-cols-2" @submit.prevent="submit">
-        <label class="text-sm text-muted">
-          Jenis
-          <select
-            v-model="form.type"
-            class="mt-2 w-full rounded-lg border border-default bg-default p-2.5 text-highlighted"
-          >
-            <option value="izin">Izin</option>
-            <option value="sakit">Sakit</option>
-          </select>
-        </label>
-        <label class="text-sm text-muted">
-          Dari Tanggal
-          <input
-            v-model="form.start_date"
-            type="date"
-            :min="form.type === 'izin' ? todayDate : null"
-            class="mt-2 w-full rounded-lg border border-default bg-default p-2.5 text-highlighted"
-            required
-          />
-        </label>
-        <label class="text-sm text-muted">
-          Sampai Tanggal
-          <input
-            v-model="form.end_date"
-            type="date"
-            :min="form.start_date || (form.type === 'izin' ? todayDate : null)"
-            class="mt-2 w-full rounded-lg border border-default bg-default p-2.5 text-highlighted"
-            required
-          />
-        </label>
-        <label v-if="form.type === 'izin'" class="text-sm text-muted lg:col-span-2">
-          Alasan
-          <textarea
-            v-model="form.reason"
-            class="mt-2 w-full rounded-lg border border-default bg-default p-2.5 text-highlighted"
-            rows="3"
-            required
-          ></textarea>
-        </label>
-        <label v-else class="text-sm text-muted lg:col-span-2">
-          Surat Sakit
-          <input
-            type="file"
-            accept=".pdf,.jpg,.jpeg,.png"
-            class="mt-2 block w-full rounded-lg border border-default bg-default p-2.5 text-highlighted"
-            required
-            @change="selectDocument"
-          />
-        </label>
-        <UButton
-          type="submit"
-          label="Kirim Pengajuan"
-          :loading="saving"
-          class="lg:col-span-2 lg:w-fit"
-        />
-      </form>
-    </UCard>
-
-    <UCard title="Riwayat Izin / Sakit">
-      <div v-if="loading" class="py-8 text-center text-sm text-muted">Memuat riwayat...</div>
-      <div v-else class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="text-left text-muted">
-            <tr>
-              <th class="p-3">Tanggal</th>
-              <th class="p-3">Jenis</th>
-              <th class="p-3">Alasan / Dokumen</th>
-              <th class="p-3">Status</th>
-              <th class="p-3">Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in requests" :key="item.id" class="border-t border-default">
-              <td class="p-3">{{ permissionDateLabel(item) }}</td>
-              <td class="p-3">{{ item.type === 'sakit' ? 'Sakit' : 'Izin' }}</td>
-              <td class="p-3">
-                <div v-if="item.document_url" class="space-y-1">
-                  <button
-                    type="button"
-                    class="inline-flex items-center gap-1.5 font-medium text-primary hover:underline text-xs sm:text-sm"
-                    @click="openDocumentPreview(item)"
-                  >
-                    <UIcon name="i-lucide-file-text" class="h-4 w-4" />
-                    Lihat dokumen
-                  </button>
-                  <p v-if="item.reason" class="text-xs text-muted">{{ item.reason }}</p>
-                </div>
-                <span v-else>{{ item.reason || '-' }}</span>
-              </td>
-              <td class="p-3">
-                <div class="flex flex-col items-start gap-1">
-                  <UBadge
-                    :color="statusColor(item.status)"
-                    variant="subtle"
-                    :label="item.status === 'pending' && item.pending_with ? `Menunggu ${item.pending_with}` : statusLabel(item.status)"
-                  />
-                  <div v-if="item.status === 'rejected'" class="text-xs text-rose-600 dark:text-rose-400 font-medium space-y-0.5">
-                    <p v-if="item.rejected_by_name">Ditolak oleh: <span class="font-semibold">{{ item.rejected_by_name }}</span></p>
-                    <p v-if="item.reject_reason" class="italic">Alasan: {{ item.reject_reason }}</p>
-                  </div>
-                  <div v-else-if="item.status === 'pending' && item.pending_with" class="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                    Menunggu persetujuan: {{ item.pending_with }}
-                  </div>
-                </div>
-              </td>
-              <td class="p-3">
-                <UButton
-                  v-if="item.status === 'pending'"
-                  color="error"
-                  variant="ghost"
-                  size="sm"
-                  label="Batalkan"
-                  @click="remove(item.id)"
-                />
-              </td>
-            </tr>
-            <tr v-if="!requests.length">
-              <td colspan="5" class="p-6 text-center text-muted">Belum ada pengajuan izin.</td>
-            </tr>
-          </tbody>
-        </table>
+    <!-- Summary Strip -->
+    <div class="ess-balance-strip">
+      <div v-for="card in summaryStats" :key="card.label" class="ess-balance-cell">
+        <p :class="['ess-balance-value', card.highlight && 'ess-balance-value--brand']">
+          {{ card.value }}
+        </p>
+        <p class="ess-balance-label">{{ card.label }}</p>
       </div>
-    </UCard>
+    </div>
 
+    <!-- History List -->
+    <div>
+      <h3 class="mb-3 text-sm font-bold text-highlighted">Riwayat Izin / Sakit</h3>
+      <div class="ess-grouped-list">
+        <div v-if="loading" class="px-5 py-10 text-center text-sm text-muted">
+          Memuat riwayat...
+        </div>
+        <div v-else-if="!requests.length" class="px-5 py-10 text-center text-sm text-muted">
+          Belum ada pengajuan izin atau sakit.
+        </div>
+        <article
+          v-else
+          v-for="item in requests"
+          :key="item.id"
+          class="ess-grouped-item flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+        >
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="text-sm font-semibold text-highlighted">
+                {{ item.type === 'sakit' ? 'Sakit' : 'Izin' }}
+              </p>
+              <UBadge
+                :color="statusColor(item.status)"
+                variant="subtle"
+                size="sm"
+                :label="
+                  item.status === 'pending' && item.pending_with
+                    ? `Menunggu ${item.pending_with}`
+                    : statusLabel(item.status)
+                "
+              />
+            </div>
+            <p class="text-xs font-medium text-muted">{{ permissionDateLabel(item) }}</p>
+            <p v-if="item.reason" class="text-sm text-toned">{{ item.reason }}</p>
+            <div v-if="item.document_url" class="pt-1">
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400"
+                @click="openDocumentPreview(item)"
+              >
+                <UIcon name="i-lucide-file-text" class="size-3.5" />
+                Lihat lampiran dokumen
+              </button>
+            </div>
+            <div
+              v-if="item.status === 'rejected'"
+              class="space-y-0.5 pt-1 text-xs font-medium text-rose-600 dark:text-rose-400"
+            >
+              <p v-if="item.rejected_by_name">
+                Ditolak oleh: <span class="font-semibold">{{ item.rejected_by_name }}</span>
+              </p>
+              <p v-if="item.reject_reason" class="italic">Alasan: {{ item.reject_reason }}</p>
+            </div>
+          </div>
+
+          <div v-if="item.status === 'pending'" class="shrink-0">
+            <UButton
+              color="error"
+              variant="soft"
+              size="xs"
+              label="Batalkan"
+              @click="remove(item.id)"
+            />
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <!-- Form Modal -->
+    <div
+      v-if="formOpen"
+      class="ess-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Ajukan Izin atau Sakit"
+      @click.self="formOpen = false"
+    >
+      <div class="ess-modal-panel">
+        <div class="ess-modal-header">
+          <div>
+            <h3 class="text-base font-bold text-highlighted">Ajukan Izin / Sakit</h3>
+            <p class="text-xs text-muted">Pilih jenis pengajuan dan lengkapi tanggal serta bukti.</p>
+          </div>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-x"
+            size="sm"
+            aria-label="Tutup"
+            @click="formOpen = false"
+          />
+        </div>
+
+        <form class="ess-modal-body space-y-4" @submit.prevent="submit">
+          <div class="grid grid-cols-2 gap-2 rounded-xl border border-default bg-elevated p-1">
+            <button
+              type="button"
+              :class="[
+                'rounded-lg py-2 text-sm font-semibold transition',
+                form.type === 'izin'
+                  ? 'bg-blue-700 text-white shadow-xs'
+                  : 'text-muted hover:text-highlighted',
+              ]"
+              @click="form.type = 'izin'"
+            >
+              Izin
+            </button>
+            <button
+              type="button"
+              :class="[
+                'rounded-lg py-2 text-sm font-semibold transition',
+                form.type === 'sakit'
+                  ? 'bg-blue-700 text-white shadow-xs'
+                  : 'text-muted hover:text-highlighted',
+              ]"
+              @click="form.type = 'sakit'"
+            >
+              Sakit
+            </button>
+          </div>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="block text-sm font-medium text-toned">
+              Dari Tanggal
+              <input
+                v-model="form.start_date"
+                type="date"
+                :min="form.type === 'izin' ? todayDate : null"
+                class="ess-input mt-1.5"
+                required
+              />
+            </label>
+            <label class="block text-sm font-medium text-toned">
+              Sampai Tanggal
+              <input
+                v-model="form.end_date"
+                type="date"
+                :min="form.start_date || (form.type === 'izin' ? todayDate : null)"
+                class="ess-input mt-1.5"
+                required
+              />
+            </label>
+          </div>
+
+          <label v-if="form.type === 'izin'" class="block text-sm font-medium text-toned">
+            Alasan
+            <textarea
+              v-model="form.reason"
+              rows="3"
+              placeholder="Tuliskan alasan izin Anda"
+              class="ess-input mt-1.5"
+              required
+            ></textarea>
+          </label>
+          <label v-else class="block text-sm font-medium text-toned">
+            Surat Sakit (PDF / JPG / PNG)
+            <input
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png"
+              class="ess-input mt-1.5"
+              required
+              @change="selectDocument"
+            />
+          </label>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" class="ess-secondary-btn" @click="formOpen = false">Batal</button>
+            <button type="submit" class="ess-primary-btn" :disabled="saving">
+              <UIcon v-if="saving" name="i-lucide-loader-circle" class="size-4 animate-spin" />
+              <span>{{ saving ? 'Mengirim...' : 'Kirim Pengajuan' }}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Document Preview Modal -->
     <div
       v-if="documentPreview.open"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+      class="ess-modal-backdrop"
       role="dialog"
       aria-modal="true"
       :aria-label="documentPreview.title"
+      @click.self="closeDocumentPreview"
     >
-      <button
-        type="button"
-        class="absolute inset-0 bg-slate-950/60"
-        aria-label="Tutup pratinjau dokumen"
-        @click="closeDocumentPreview"
-      ></button>
-      <UCard class="relative max-h-[90vh] w-full overflow-hidden sm:max-w-4xl">
-        <div class="mb-4 flex items-center justify-between gap-4">
+      <div class="ess-modal-panel !max-w-4xl">
+        <div class="ess-modal-header">
           <div>
-            <h3 class="text-lg font-semibold text-highlighted">{{ documentPreview.title }}</h3>
-            <p class="mt-0.5 text-xs text-muted">Pratinjau berkas dokumen pengajuan.</p>
+            <h3 class="text-base font-bold text-highlighted">{{ documentPreview.title }}</h3>
+            <p class="text-xs text-muted">Pratinjau berkas dokumen pengajuan.</p>
           </div>
           <div class="flex items-center gap-2">
             <a
               :href="documentPreview.url"
               target="_blank"
               rel="noopener"
-              class="inline-flex items-center gap-1 rounded-lg border border-default bg-default px-2.5 py-1.5 text-xs font-medium text-highlighted hover:bg-muted/10"
+              class="ess-secondary-btn !min-h-8 !px-3 !text-xs"
             >
-              <UIcon name="i-lucide-external-link" class="h-3.5 w-3.5" />
-              Buka di Tab Baru
+              <UIcon name="i-lucide-external-link" class="size-3.5" />
+              Tab Baru
             </a>
             <UButton
               color="neutral"
               variant="ghost"
               icon="i-lucide-x"
+              size="sm"
               aria-label="Tutup"
               @click="closeDocumentPreview"
             />
           </div>
         </div>
 
-        <div class="relative flex h-[70vh] w-full items-center justify-center overflow-auto rounded-lg border border-default bg-slate-950/40 p-2">
+        <div class="relative flex h-[70vh] w-full items-center justify-center overflow-auto bg-slate-950/90 p-3">
           <div
             v-if="documentPreview.loading"
             class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-slate-950/60 text-slate-200"
           >
-            <UIcon name="i-lucide-loader-2" class="h-7 w-7 animate-spin text-primary" />
+            <UIcon name="i-lucide-loader-2" class="size-7 animate-spin text-blue-400" />
             <span class="text-xs">Memuat pratinjau berkas...</span>
           </div>
 
           <div
             v-if="documentPreview.error"
-            class="flex flex-col items-center justify-center text-center p-6 space-y-3 text-slate-300 max-w-md"
+            class="flex max-w-md flex-col items-center justify-center space-y-3 p-6 text-center text-slate-300"
           >
-            <UIcon name="i-lucide-alert-triangle" class="h-10 w-10 text-amber-400" />
+            <UIcon name="i-lucide-alert-triangle" class="size-10 text-amber-400" />
             <div>
-              <p class="font-medium text-sm text-highlighted">Pratinjau tidak dapat dimuat langsung</p>
-              <p class="text-xs text-muted mt-1">
-                Berkas tidak ditemukan atau formatnya tidak didukung secara langsung oleh pratinjau browser.
+              <p class="text-sm font-semibold text-white">Pratinjau tidak dapat dimuat langsung</p>
+              <p class="mt-1 text-xs text-slate-400">
+                Berkas tidak ditemukan atau format tidak didukung pratinjau browser.
               </p>
             </div>
             <a
               :href="documentPreview.url"
               target="_blank"
               rel="noopener"
-              class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary/90 shadow"
+              class="ess-primary-btn !min-h-9 !text-xs"
             >
-              <UIcon name="i-lucide-external-link" class="h-4 w-4" />
-              Buka / Unduh Berkas Langsung
+              <UIcon name="i-lucide-external-link" class="size-3.5" />
+              Buka / Unduh Berkas
             </a>
           </div>
 
@@ -333,14 +409,14 @@ onMounted(load)
             <iframe
               v-else
               :src="documentPreview.url"
-              class="h-full w-full rounded border-0 bg-white"
+              class="size-full rounded border-0 bg-white"
               title="Pratinjau Dokumen"
               @load="documentPreview.loading = false"
               @error="documentPreview.error = true; documentPreview.loading = false"
             ></iframe>
           </template>
         </div>
-      </UCard>
+      </div>
     </div>
   </section>
 </template>

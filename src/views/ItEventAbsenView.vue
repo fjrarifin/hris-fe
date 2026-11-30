@@ -648,34 +648,32 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="space-y-6">
-    <!-- Header Section -->
-    <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+  <section class="ess-page space-y-5">
+    <header class="ess-header">
       <div>
-        <h2 class="text-2xl font-semibold text-highlighted">Absensi Event & Non-Kerja</h2>
-        <p class="mt-1 text-sm text-muted">
-          Kelola public link absensi untuk kegiatan workshop, training K3, gathering, dan acara temporal lainnya.
+        <h2 class="ess-title">Absensi Event &amp; Non-Kerja</h2>
+        <p class="ess-subtitle">
+          Kelola public link absensi untuk kegiatan workshop, training K3, gathering, dan acara
+          temporal lainnya.
         </p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <UButton
-          color="neutral"
-          variant="outline"
-          icon="i-lucide-refresh-cw"
-          label="Muat Ulang"
-          :loading="loading"
+        <button
+          type="button"
+          class="ess-secondary-btn"
+          :disabled="loading"
           @click="loadEvents(pagination.current_page)"
-        />
-        <UButton
-          color="primary"
-          variant="solid"
-          icon="i-lucide-plus"
-          label="Buat Event Absen"
-          @click="openCreateModal"
-        />
+        >
+          <UIcon name="i-lucide-refresh-cw" :class="['size-4 text-muted', loading && 'animate-spin']" />
+          <span>Muat Ulang</span>
+        </button>
+        <button type="button" class="ess-primary-btn" @click="openCreateModal">
+          <UIcon name="i-lucide-plus" class="size-4" />
+          <span>Buat Event Absen</span>
+        </button>
       </div>
-    </div>
+    </header>
 
     <!-- Summary Statistics KPI Cards -->
     <div class="grid gap-4 sm:grid-cols-3">

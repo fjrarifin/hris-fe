@@ -253,17 +253,33 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="recruitment-page space-y-6 p-4 sm:p-6 lg:p-8">
-    <div>
-      <h2 class="text-2xl font-semibold text-highlighted">Monitoring Minimum Absensi</h2>
-      <p class="mt-1 text-sm text-muted">
-        Pantau total hari dan durasi kerja karyawan dalam periode payroll tanggal 25 sampai 24.
-      </p>
-    </div>
+  <section class="ess-page space-y-5">
+    <header class="ess-header">
+      <div>
+        <h2 class="ess-title">Monitoring Minimum Absensi</h2>
+        <p class="ess-subtitle">
+          Pantau total hari dan durasi kerja karyawan dalam periode payroll tanggal 25 sampai 24.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="ess-primary-btn"
+          :disabled="exporting || loading"
+          @click="downloadExport"
+        >
+          <UIcon
+            :name="exporting ? 'i-lucide-loader-circle' : 'i-lucide-download'"
+            :class="['size-4', exporting && 'animate-spin']"
+          />
+          <span>{{ exporting ? 'Mengekspor...' : 'Export Excel' }}</span>
+        </button>
+      </div>
+    </header>
 
     <AlertToastBridge :message="message" :error="errorMessage" />
 
-    <UCard title="Filter Periode Payroll">
+    <UCard title="Filter Periode Payroll" class="ess-card">
       <form class="space-y-4" @submit.prevent="load()">
         <div class="grid gap-4 lg:grid-cols-5">
           <label class="text-sm text-muted">

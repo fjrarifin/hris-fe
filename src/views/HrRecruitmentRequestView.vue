@@ -21,6 +21,7 @@ const filterHiringType = ref('all')
 const message = ref('')
 const errorMessage = ref('')
 const isSubmitting = ref(false)
+const loading = ref(false)
 
 const decideDialogOpen = ref(false)
 const hiringDialogOpen = ref(false)
@@ -54,8 +55,7 @@ const hiringForm = reactive({
   vacancy: null,
 })
 
-const formControlClass =
-  'w-full rounded-md border border-default bg-default px-3 py-2 text-sm text-highlighted outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20'
+const formControlClass = 'ess-input'
 
 const stats = computed(() => {
   const total = records.value.length
@@ -89,6 +89,7 @@ const filteredRecords = computed(() => {
 })
 
 async function load() {
+  loading.value = true
   try {
     const [reqsRes, vacsRes, optsRes] = await Promise.all([
       getHrRecruitmentRequests(),
@@ -101,6 +102,8 @@ async function load() {
     allEmployees.value = optsRes.data.all_employees || []
   } catch (error) {
     errorMessage.value = apiError(error)
+  } finally {
+    loading.value = false
   }
 }
 
@@ -259,61 +262,73 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="space-y-6">
-    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+  <section class="ess-page space-y-5">
+    <header class="ess-header !mb-0">
       <div>
-        <h2 class="text-2xl font-semibold text-highlighted">
-          Persetujuan Lowongan (Manpower Requests)
-        </h2>
-        <p class="mt-1 text-sm text-muted">
-          Tinjau alur persetujuan bertingkat (Manager &bull; GM &bull; HRBP), kelola PIC Recruiter, dan pantau status pemenuhan kandidat.
+        <h1 class="ess-title">Persetujuan Lowongan</h1>
+        <p class="ess-subtitle">
+          Tinjau persetujuan bertingkat (Manager, GM, HRBP), kelola PIC recruiter, dan pantau status
+          pemenuhan manpower.
         </p>
       </div>
-    </div>
-
-    <!-- Quick Stats -->
-    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-      <div class="p-3.5 rounded-lg border border-default bg-default shadow-sm">
-        <span class="text-xs text-muted block">Total Pengajuan</span>
-        <strong class="text-xl font-bold text-highlighted mt-0.5 block">{{ stats.total }}</strong>
+      <div class="flex flex-wrap items-center gap-2">
+        <RouterLink :to="{ name: 'hr-recruitment-dashboard' }" class="ess-secondary-btn">
+          <UIcon name="i-lucide-chart-no-axes-combined" class="size-4" />
+          <span>Dashboard</span>
+        </RouterLink>
+        <button type="button" class="ess-primary-btn" :disabled="loading" @click="load">
+          <UIcon name="i-lucide-refresh-cw" class="size-4" :class="{ 'animate-spin': loading }" />
+          <span>Perbarui</span>
+        </button>
       </div>
-      <div class="p-3.5 rounded-lg border border-warning/30 bg-warning/5 shadow-sm">
-        <span class="text-xs text-warning block">Menunggu Approval</span>
-        <strong class="text-xl font-bold text-warning mt-0.5 block">{{ stats.pending }}</strong>
-      </div>
-      <div class="p-3.5 rounded-lg border border-info/30 bg-info/5 shadow-sm">
-        <span class="text-xs text-info block">Disetujui (Accepted)</span>
-        <strong class="text-xl font-bold text-info mt-0.5 block">{{ stats.approved }}</strong>
-      </div>
-      <div class="p-3.5 rounded-lg border border-primary/30 bg-primary/5 shadow-sm">
-        <span class="text-xs text-primary block">Proses Sourcing (Ongoing)</span>
-        <strong class="text-xl font-bold text-primary mt-0.5 block">{{ stats.ongoing }}</strong>
-      </div>
-      <div class="p-3.5 rounded-lg border border-success/30 bg-success/5 shadow-sm">
-        <span class="text-xs text-success block">Terpenuhi (Hired)</span>
-        <strong class="text-xl font-bold text-success mt-0.5 block">{{ stats.hired }}</strong>
-      </div>
-    </div>
+    </header>
 
     <AlertToastBridge :message="message" :error="errorMessage" />
 
-    <UCard>
-      <template #header>
+    <!-- KPI Strip -->
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div class="ess-card p-4">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Pengajuan</p>
+        <p class="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{{ stats.total }}</p>
+      </div>
+      <div class="ess-card p-4">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Menunggu Approval</p>
+        <p class="mt-1 text-2xl font-bold text-amber-600 dark:text-amber-400">{{ stats.pending }}</p>
+      </div>
+      <div class="ess-card p-4">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Disetujui</p>
+        <p class="mt-1 text-2xl font-bold text-sky-600 dark:text-sky-400">{{ stats.approved }}</p>
+      </div>
+      <div class="ess-card p-4">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Proses Sourcing</p>
+        <p class="mt-1 text-2xl font-bold text-blue-600 dark:text-blue-400">{{ stats.ongoing }}</p>
+      </div>
+      <div class="ess-card p-4">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Terpenuhi (Hired)</p>
+        <p class="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">{{ stats.hired }}</p>
+      </div>
+    </div>
+
+    <!-- Main Card -->
+    <article class="ess-card overflow-hidden">
+      <div class="border-b border-slate-200 p-4 sm:px-5 dark:border-slate-800">
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h3 class="font-semibold text-highlighted">Semua Pengajuan Manpower</h3>
-            <p class="mt-0.5 text-xs text-muted">
+            <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
+              Semua Pengajuan Manpower
+            </h2>
+            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Filter dan kelola persetujuan serta status rekrutmen lapangan.
             </p>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <select v-model="filterStatus" class="rounded-lg border border-default bg-default p-2 text-xs text-highlighted">
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
+            <select v-model="filterStatus" class="ess-input lg:w-40">
               <option value="all">Semua Approval</option>
               <option value="pending">Pending</option>
               <option value="approved">Approved</option>
               <option value="rejected">Rejected</option>
             </select>
-            <select v-model="filterHiringStatus" class="rounded-lg border border-default bg-default p-2 text-xs text-highlighted">
+            <select v-model="filterHiringStatus" class="ess-input lg:w-44">
               <option value="all">Semua Status Hiring</option>
               <option value="pending">Pending</option>
               <option value="accepted">Accepted</option>
@@ -322,64 +337,145 @@ onMounted(load)
               <option value="canceled">Canceled</option>
               <option value="rejected">Rejected</option>
             </select>
-            <select v-model="filterHiringType" class="rounded-lg border border-default bg-default p-2 text-xs text-highlighted">
-              <option value="all">Semua Jenis Hiring</option>
+            <select v-model="filterHiringType" class="ess-input lg:w-40">
+              <option value="all">Semua Jenis</option>
               <option value="new_hiring">New Hiring</option>
               <option value="replacement">Replacement</option>
             </select>
-            <input
-              v-model="search"
-              type="search"
-              placeholder="Cari posisi, pengaju, PIC..."
-              class="w-full sm:w-48 rounded-lg border border-default bg-default p-2 text-xs text-highlighted"
-            />
+            <div class="relative lg:w-56">
+              <UIcon
+                name="i-lucide-search"
+                class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                v-model="search"
+                type="search"
+                placeholder="Cari posisi, pengaju, PIC..."
+                class="ess-input pl-9"
+              />
+            </div>
           </div>
         </div>
-      </template>
+      </div>
 
-      <div class="overflow-x-auto">
-        <table class="w-full text-xs">
+      <!-- Mobile Card List -->
+      <div class="divide-y divide-slate-100 lg:hidden dark:divide-slate-800">
+        <div
+          v-for="item in filteredRecords"
+          :key="`m-${item.id}`"
+          class="space-y-2.5 p-4"
+          @click="openDetailDialog(item)"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-semibold text-slate-900 dark:text-slate-100">{{ item.title }}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                {{ item.requester?.nama_karyawan || item.requester_nik }} • {{ item.department || '-' }}
+              </p>
+            </div>
+            <UBadge :color="getHiringStatusColor(item.hiring_status || 'pending')" variant="soft" size="xs">
+              {{ (item.hiring_status || 'pending').toUpperCase() }}
+            </UBadge>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <UBadge :color="getStatusColor(item.status)" variant="soft" size="xs">
+              {{ getApprovalStepLabel(item) }}
+            </UBadge>
+            <UBadge
+              :color="item.hiring_type === 'replacement' ? 'warning' : 'primary'"
+              variant="soft"
+              size="xs"
+            >
+              {{ item.hiring_type === 'replacement' ? 'Replacement' : 'New Hiring' }}
+            </UBadge>
+            <span class="text-slate-500 dark:text-slate-400">{{ item.quantity }} Orang</span>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1 text-xs" @click.stop>
+            <span class="text-slate-500 dark:text-slate-400">
+              PIC: {{ item.pic_hiring_name || 'Belum di-assign' }}
+            </span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" class="ess-secondary-btn px-2.5 py-1 text-xs" @click="openDetailDialog(item)">
+                Detail
+              </button>
+              <button
+                v-if="item.status === 'pending'"
+                type="button"
+                class="ess-primary-btn px-2.5 py-1 text-xs"
+                @click="openDecideDialog(item)"
+              >
+                Proses
+              </button>
+              <button
+                v-else
+                type="button"
+                class="ess-secondary-btn px-2.5 py-1 text-xs"
+                @click="openHiringDialog(item)"
+              >
+                Kelola
+              </button>
+            </div>
+          </div>
+        </div>
+        <p v-if="!filteredRecords.length" class="p-8 text-center text-sm text-slate-500">
+          Pengajuan manpower tidak ditemukan.
+        </p>
+      </div>
+
+      <!-- Desktop Table -->
+      <div class="hidden overflow-x-auto lg:block">
+        <table class="w-full text-left text-sm">
           <thead>
-            <tr class="text-left text-muted border-b border-default">
-              <th class="p-3">Pengaju</th>
-              <th class="p-3">Posisi & Kebutuhan</th>
-              <th class="p-3">Jenis & Status</th>
-              <th class="p-3">Alur Approval</th>
-              <th class="p-3">Status Hiring</th>
-              <th class="p-3">PIC Hiring</th>
-              <th class="p-3">Target / Selesai</th>
-              <th class="p-3 text-right">Aksi</th>
+            <tr class="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/30 dark:text-slate-400">
+              <th class="px-4 py-3">Pengaju</th>
+              <th class="px-4 py-3">Posisi &amp; Kebutuhan</th>
+              <th class="px-4 py-3">Jenis &amp; Status</th>
+              <th class="px-4 py-3">Alur Approval</th>
+              <th class="px-4 py-3">Status Hiring</th>
+              <th class="px-4 py-3">PIC Hiring</th>
+              <th class="px-4 py-3">Target / Selesai</th>
+              <th class="px-4 py-3 text-right">Aksi</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
             <tr
               v-for="item in filteredRecords"
               :key="item.id"
-              class="border-t border-default hover:bg-muted/10 transition cursor-pointer"
+              class="cursor-pointer transition hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
               @click="openDetailDialog(item)"
             >
-              <td class="p-3">
-                <p class="font-semibold text-highlighted">
+              <td class="px-4 py-3">
+                <p class="font-semibold text-slate-900 dark:text-slate-100">
                   {{ item.requester?.nama_karyawan || item.requester_nik }}
                 </p>
-                <p class="text-[11px] text-muted">{{ item.department || '-' }}</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">{{ item.department || '-' }}</p>
               </td>
-              <td class="p-3">
-                <p class="font-semibold text-highlighted">{{ item.title }}</p>
-                <p class="text-[11px] text-muted">
+              <td class="px-4 py-3">
+                <p class="font-semibold text-slate-900 dark:text-slate-100">{{ item.title }}</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
                   Unit: {{ item.unit || '-' }} • <strong>{{ item.quantity }} Orang</strong>
                 </p>
                 <div v-if="item.status === 'approved'" class="mt-1">
-                  <span v-if="item.vacancy" class="text-[10px] text-success font-medium inline-flex items-center gap-1">
-                    ✓ Loker Terhubung (#{{ item.vacancy.id }})
+                  <span
+                    v-if="item.vacancy"
+                    class="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400"
+                  >
+                    <UIcon name="i-lucide-check-circle-2" class="size-3.5" />
+                    Loker Terhubung (#{{ item.vacancy.id }})
                   </span>
-                  <span v-else class="text-[10px] text-amber-500 font-medium inline-flex items-center gap-1">
-                    ⚠️ Belum ada loker
+                  <span
+                    v-else
+                    class="inline-flex items-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400"
+                  >
+                    <UIcon name="i-lucide-alert-triangle" class="size-3.5" />
+                    Belum ada loker
                   </span>
                 </div>
               </td>
-              <td class="p-3">
-                <div class="flex flex-col gap-1 items-start">
+              <td class="px-4 py-3">
+                <div class="flex flex-col items-start gap-1">
                   <UBadge
                     :color="item.hiring_type === 'replacement' ? 'warning' : 'primary'"
                     variant="soft"
@@ -387,140 +483,163 @@ onMounted(load)
                   >
                     {{ item.hiring_type === 'replacement' ? 'Replacement' : 'New Hiring' }}
                   </UBadge>
-                  <span class="text-[11px] text-muted">
+                  <span class="text-xs text-slate-500 dark:text-slate-400">
                     {{ (item.employment_status || 'PKWT').toUpperCase() }}
                   </span>
                   <span
                     v-if="item.hiring_type === 'replacement' && item.replaced_employee_name"
-                    class="text-[11px] text-muted truncate max-w-[140px]"
+                    class="max-w-[150px] truncate text-xs text-slate-500 dark:text-slate-400"
                     :title="`Menggantikan: ${item.replaced_employee_name}`"
                   >
                     Gantikan: {{ item.replaced_employee_name }}
                   </span>
                 </div>
               </td>
-              <td class="p-3">
+              <td class="px-4 py-3">
                 <UBadge :color="getStatusColor(item.status)" variant="soft" size="xs">
                   {{ getApprovalStepLabel(item) }}
                 </UBadge>
-                <p v-if="item.requires_gm" class="mt-0.5 text-[10px] text-secondary font-medium">
+                <p v-if="item.requires_gm" class="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                   + Review GM
                 </p>
               </td>
-              <td class="p-3">
-                <UBadge :color="getHiringStatusColor(item.hiring_status || 'pending')" variant="solid" size="xs">
+              <td class="px-4 py-3">
+                <UBadge :color="getHiringStatusColor(item.hiring_status || 'pending')" variant="soft" size="xs">
                   {{ (item.hiring_status || 'pending').toUpperCase() }}
                 </UBadge>
               </td>
-              <td class="p-3">
-                <span v-if="item.pic_hiring_name" class="font-medium text-highlighted">
+              <td class="px-4 py-3">
+                <span v-if="item.pic_hiring_name" class="font-medium text-slate-900 dark:text-slate-100">
                   {{ item.pic_hiring_name }}
                 </span>
-                <span v-else class="text-muted italic">Belum di-assign</span>
+                <span v-else class="text-xs text-slate-400">Belum di-assign</span>
               </td>
-              <td class="p-3 text-[11px]">
-                <p v-if="item.start_date" class="text-highlighted">
+              <td class="px-4 py-3 text-xs">
+                <p v-if="item.start_date" class="text-slate-700 dark:text-slate-200">
                   Mulai: {{ formatDate(item.start_date) }}
                 </p>
-                <p v-if="item.finished_date" class="text-success">
+                <p v-if="item.finished_date" class="text-emerald-600 dark:text-emerald-400">
                   Selesai: {{ formatDate(item.finished_date) }}
                 </p>
-                <span v-if="!item.start_date && !item.finished_date" class="text-muted italic">-</span>
+                <span v-if="!item.start_date && !item.finished_date" class="text-slate-400">-</span>
               </td>
-              <td class="p-3 text-right space-x-1" @click.stop>
-                <UButton
-                  size="xs"
-                  variant="ghost"
-                  color="neutral"
-                  icon="i-lucide-eye"
-                  label="Detail"
-                  @click="openDetailDialog(item)"
-                />
-                <UButton
-                  v-if="item.status === 'pending'"
-                  size="xs"
-                  label="Proses"
-                  color="primary"
-                  variant="soft"
-                  icon="i-lucide-gavel"
-                  @click="openDecideDialog(item)"
-                />
-                <UButton
-                  v-else
-                  size="xs"
-                  label="Kelola"
-                  color="neutral"
-                  variant="soft"
-                  icon="i-lucide-settings-2"
-                  @click="openHiringDialog(item)"
-                />
+              <td class="px-4 py-3 text-right whitespace-nowrap" @click.stop>
+                <div class="flex items-center justify-end gap-1.5">
+                  <button
+                    type="button"
+                    class="ess-secondary-btn px-2.5 py-1 text-xs"
+                    @click="openDetailDialog(item)"
+                  >
+                    Detail
+                  </button>
+                  <button
+                    v-if="item.status === 'pending'"
+                    type="button"
+                    class="ess-primary-btn px-2.5 py-1 text-xs"
+                    @click="openDecideDialog(item)"
+                  >
+                    Proses
+                  </button>
+                  <button
+                    v-else
+                    type="button"
+                    class="ess-secondary-btn px-2.5 py-1 text-xs"
+                    @click="openHiringDialog(item)"
+                  >
+                    Kelola
+                  </button>
+                </div>
               </td>
             </tr>
             <tr v-if="!filteredRecords.length">
-              <td colspan="8" class="p-6 text-center text-muted">
+              <td colspan="8" class="p-8 text-center text-sm text-slate-500">
                 Pengajuan manpower tidak ditemukan.
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-    </UCard>
+    </article>
 
     <!-- Detail Dialog -->
     <div
       v-if="detailDialogOpen && selectedRecord"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+      class="ess-modal-backdrop"
       role="dialog"
       aria-modal="true"
     >
-      <button type="button" class="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" @click="closeDetailDialog"></button>
-      <UCard class="relative max-h-[90vh] w-full max-w-xl overflow-hidden flex flex-col">
-        <template #header>
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <div class="flex items-center gap-2">
-                <p class="text-base font-semibold text-highlighted">{{ selectedRecord.title }}</p>
-                <UBadge :color="getHiringStatusColor(selectedRecord.hiring_status || 'pending')" size="xs">
-                  {{ (selectedRecord.hiring_status || 'pending').toUpperCase() }}
-                </UBadge>
-              </div>
-              <p class="mt-0.5 text-xs text-muted">
-                Pengaju: {{ selectedRecord.requester?.nama_karyawan || selectedRecord.requester_nik }} ({{ selectedRecord.department }} - {{ selectedRecord.unit }})
-              </p>
+      <button type="button" class="absolute inset-0" aria-label="Tutup" @click="closeDetailDialog" />
+      <div class="ess-modal-panel relative flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden">
+        <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-3 dark:border-slate-800">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
+                {{ selectedRecord.title }}
+              </h3>
+              <UBadge :color="getHiringStatusColor(selectedRecord.hiring_status || 'pending')" variant="soft" size="xs">
+                {{ (selectedRecord.hiring_status || 'pending').toUpperCase() }}
+              </UBadge>
             </div>
-            <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" @click="closeDetailDialog" />
+            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Pengaju: {{ selectedRecord.requester?.nama_karyawan || selectedRecord.requester_nik }}
+              ({{ selectedRecord.department }} - {{ selectedRecord.unit }})
+            </p>
           </div>
-        </template>
+          <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" @click="closeDetailDialog" />
+        </div>
 
-        <div class="space-y-4 overflow-y-auto max-h-[70vh] pr-1 text-xs">
+        <div class="my-4 max-h-[65vh] space-y-4 overflow-y-auto pr-1 text-xs">
           <!-- Stepper Persetujuan -->
-          <div class="rounded-lg border border-default p-3 bg-muted/5 space-y-2">
-            <p class="font-semibold text-highlighted">Status Persetujuan Bertingkat</p>
+          <div class="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+            <p class="font-semibold text-slate-900 dark:text-slate-100">Status Persetujuan Bertingkat</p>
             <div class="space-y-2">
-              <div class="flex items-center justify-between p-2 rounded bg-default border border-default">
+              <div class="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
                 <div>
-                  <p class="font-medium text-highlighted">1. Manager Departemen</p>
-                  <p class="text-[11px] text-muted">{{ selectedRecord.manager_name || 'Menunggu penentuan' }}</p>
+                  <p class="font-medium text-slate-900 dark:text-slate-100">1. Manager Departemen</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">
+                    {{ selectedRecord.manager_name || 'Menunggu penentuan' }}
+                  </p>
                 </div>
-                <UBadge :color="selectedRecord.manager_status === 'approved' ? 'success' : (selectedRecord.manager_status === 'rejected' ? 'danger' : 'warning')" size="xs">
+                <UBadge
+                  :color="selectedRecord.manager_status === 'approved' ? 'success' : selectedRecord.manager_status === 'rejected' ? 'danger' : 'warning'"
+                  variant="soft"
+                  size="xs"
+                >
                   {{ (selectedRecord.manager_status || 'pending').toUpperCase() }}
                 </UBadge>
               </div>
-              <div v-if="selectedRecord.requires_gm" class="flex items-center justify-between p-2 rounded bg-default border border-default">
+              <div
+                v-if="selectedRecord.requires_gm"
+                class="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900"
+              >
                 <div>
-                  <p class="font-medium text-highlighted">2. General Manager (GM)</p>
-                  <p class="text-[11px] text-muted">{{ selectedRecord.gm_name || 'Riswan Septiawan (GM)' }}</p>
+                  <p class="font-medium text-slate-900 dark:text-slate-100">2. General Manager (GM)</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">
+                    {{ selectedRecord.gm_name || 'Riswan Septiawan (GM)' }}
+                  </p>
                 </div>
-                <UBadge :color="selectedRecord.gm_status === 'approved' ? 'success' : (selectedRecord.gm_status === 'rejected' ? 'danger' : 'neutral')" size="xs">
+                <UBadge
+                  :color="selectedRecord.gm_status === 'approved' ? 'success' : selectedRecord.gm_status === 'rejected' ? 'danger' : 'neutral'"
+                  variant="soft"
+                  size="xs"
+                >
                   {{ (selectedRecord.gm_status || 'pending').toUpperCase() }}
                 </UBadge>
               </div>
-              <div class="flex items-center justify-between p-2 rounded bg-default border border-default">
+              <div class="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
                 <div>
-                  <p class="font-medium text-highlighted">{{ selectedRecord.requires_gm ? '3. Manager HRBP' : '2. Manager HRBP' }}</p>
-                  <p class="text-[11px] text-muted">{{ selectedRecord.hrbp_name || 'Akmal Rahman (HRBP)' }}</p>
+                  <p class="font-medium text-slate-900 dark:text-slate-100">
+                    {{ selectedRecord.requires_gm ? '3. Manager HRBP' : '2. Manager HRBP' }}
+                  </p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">
+                    {{ selectedRecord.hrbp_name || 'Akmal Rahman (HRBP)' }}
+                  </p>
                 </div>
-                <UBadge :color="selectedRecord.hrbp_status === 'approved' ? 'success' : (selectedRecord.hrbp_status === 'rejected' ? 'danger' : 'neutral')" size="xs">
+                <UBadge
+                  :color="selectedRecord.hrbp_status === 'approved' ? 'success' : selectedRecord.hrbp_status === 'rejected' ? 'danger' : 'neutral'"
+                  variant="soft"
+                  size="xs"
+                >
                   {{ (selectedRecord.hrbp_status || 'pending').toUpperCase() }}
                 </UBadge>
               </div>
@@ -528,111 +647,126 @@ onMounted(load)
           </div>
 
           <!-- Parameter Informasi -->
-          <div class="grid grid-cols-2 gap-3">
-            <div class="p-2.5 rounded-lg border border-default bg-default space-y-1">
-              <span class="text-muted text-[11px] block">Jenis Kebutuhan:</span>
-              <strong class="text-highlighted block">{{ selectedRecord.hiring_type === 'replacement' ? 'Replacement (Penggantian)' : 'New Hiring' }}</strong>
-              <div v-if="selectedRecord.hiring_type === 'replacement'" class="text-[11px] text-muted pt-1 border-t border-default">
-                Menggantikan: <strong>{{ selectedRecord.replaced_employee_name }}</strong> ({{ selectedRecord.replaced_employee_position }})
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="space-y-1 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+              <span class="block text-slate-500 dark:text-slate-400">Jenis Kebutuhan</span>
+              <strong class="block text-sm text-slate-900 dark:text-slate-100">
+                {{ selectedRecord.hiring_type === 'replacement' ? 'Replacement (Penggantian)' : 'New Hiring' }}
+              </strong>
+              <div
+                v-if="selectedRecord.hiring_type === 'replacement'"
+                class="border-t border-slate-100 pt-1.5 text-slate-500 dark:border-slate-800 dark:text-slate-400"
+              >
+                Menggantikan: <strong>{{ selectedRecord.replaced_employee_name }}</strong>
+                ({{ selectedRecord.replaced_employee_position }})
               </div>
             </div>
-            <div class="p-2.5 rounded-lg border border-default bg-default space-y-1">
-              <span class="text-muted text-[11px] block">Status Hubungan Kerja:</span>
-              <strong class="text-highlighted block">{{ (selectedRecord.employment_status || 'PKWT').toUpperCase() }}</strong>
-              <span class="text-muted text-[11px] block pt-1 border-t border-default">
-                Jumlah: <strong class="text-highlighted">{{ selectedRecord.quantity }} Orang</strong>
+            <div class="space-y-1 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+              <span class="block text-slate-500 dark:text-slate-400">Status Hubungan Kerja</span>
+              <strong class="block text-sm text-slate-900 dark:text-slate-100">
+                {{ (selectedRecord.employment_status || 'PKWT').toUpperCase() }}
+              </strong>
+              <span class="block border-t border-slate-100 pt-1.5 text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                Jumlah: <strong class="text-slate-900 dark:text-slate-100">{{ selectedRecord.quantity }} Orang</strong>
               </span>
             </div>
           </div>
 
           <!-- Pelaporan Tim -->
-          <div class="p-2.5 rounded-lg border border-default bg-default space-y-2">
-            <p class="font-semibold text-highlighted">Struktur Pelaporan & Rekrutmen</p>
-            <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+            <p class="font-semibold text-slate-900 dark:text-slate-100">Struktur Pelaporan &amp; Rekrutmen</p>
+            <div class="grid grid-cols-2 gap-2">
               <div>
-                <span class="text-muted text-[11px] block">Direct Report:</span>
-                <strong class="text-highlighted">{{ selectedRecord.direct_report_name || '-' }}</strong>
+                <span class="block text-slate-500 dark:text-slate-400">Direct Report</span>
+                <strong class="text-slate-900 dark:text-slate-100">{{ selectedRecord.direct_report_name || '-' }}</strong>
               </div>
               <div>
-                <span class="text-muted text-[11px] block">PIC Rekrutmen (HR):</span>
-                <strong class="text-highlighted">{{ selectedRecord.pic_hiring_name || 'Belum di-assign' }}</strong>
+                <span class="block text-slate-500 dark:text-slate-400">PIC Rekrutmen (HR)</span>
+                <strong class="text-slate-900 dark:text-slate-100">{{ selectedRecord.pic_hiring_name || 'Belum di-assign' }}</strong>
               </div>
             </div>
-            <div v-if="selectedRecord.subordinates && selectedRecord.subordinates.length > 0" class="pt-2 border-t border-default">
-              <span class="text-muted text-[11px] block mb-1">Subordinate (Bawahan):</span>
-              <div class="flex flex-wrap gap-1">
-                <span v-for="sub in selectedRecord.subordinates" :key="sub.nik" class="px-2 py-0.5 rounded text-[11px] bg-muted/20 text-highlighted border border-default">
+            <div
+              v-if="selectedRecord.subordinates && selectedRecord.subordinates.length > 0"
+              class="border-t border-slate-100 pt-2 dark:border-slate-800"
+            >
+              <span class="mb-1 block text-slate-500 dark:text-slate-400">Subordinate (Bawahan)</span>
+              <div class="flex flex-wrap gap-1.5">
+                <span
+                  v-for="sub in selectedRecord.subordinates"
+                  :key="sub.nik"
+                  class="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
                   {{ sub.nama_karyawan }} ({{ sub.posisi }})
                 </span>
               </div>
             </div>
           </div>
 
-          <!-- Deskripsi & Catatan -->
-          <div v-if="selectedRecord.description" class="p-2.5 rounded-lg border border-default bg-default space-y-1">
-            <span class="text-muted text-[11px] block">Justifikasi Kebutuhan:</span>
-            <p class="text-highlighted whitespace-pre-wrap">{{ selectedRecord.description }}</p>
+          <div v-if="selectedRecord.description" class="space-y-1 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+            <span class="block text-slate-500 dark:text-slate-400">Justifikasi Kebutuhan</span>
+            <p class="whitespace-pre-wrap text-slate-800 dark:text-slate-200">{{ selectedRecord.description }}</p>
           </div>
-          <div v-if="selectedRecord.hrd_notes" class="p-2.5 rounded-lg border border-default bg-default space-y-1">
-            <span class="text-muted text-[11px] block">Catatan HRD:</span>
-            <p class="text-highlighted whitespace-pre-wrap">{{ selectedRecord.hrd_notes }}</p>
+          <div v-if="selectedRecord.hrd_notes" class="space-y-1 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+            <span class="block text-slate-500 dark:text-slate-400">Catatan HRD</span>
+            <p class="whitespace-pre-wrap text-slate-800 dark:text-slate-200">{{ selectedRecord.hrd_notes }}</p>
           </div>
         </div>
 
-        <template #footer>
-          <div class="flex justify-end gap-2">
-            <UButton label="Tutup" color="neutral" variant="ghost" @click="closeDetailDialog" />
-            <UButton
-              v-if="selectedRecord.status === 'pending'"
-              label="Proses Keputusan"
-              color="primary"
-              @click="closeDetailDialog(); openDecideDialog(selectedRecord)"
-            />
-            <UButton
-              v-else
-              label="Kelola Status Operasional"
-              color="neutral"
-              variant="soft"
-              @click="closeDetailDialog(); openHiringDialog(selectedRecord)"
-            />
-          </div>
-        </template>
-      </UCard>
+        <div class="flex justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+          <button type="button" class="ess-secondary-btn" @click="closeDetailDialog">Tutup</button>
+          <button
+            v-if="selectedRecord.status === 'pending'"
+            type="button"
+            class="ess-primary-btn"
+            @click="closeDetailDialog(); openDecideDialog(selectedRecord)"
+          >
+            Proses Keputusan
+          </button>
+          <button
+            v-else
+            type="button"
+            class="ess-primary-btn"
+            @click="closeDetailDialog(); openHiringDialog(selectedRecord)"
+          >
+            Kelola Status Operasional
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Decide Dialog -->
-    <div
-      v-if="decideDialogOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-    >
-      <button type="button" class="absolute inset-0 bg-slate-950/60" @click="closeDecideDialog"></button>
-      <UCard class="relative max-h-[88vh] w-full max-w-lg overflow-hidden">
-        <template #header>
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <p class="text-sm font-semibold text-highlighted">Proses Keputusan Manpower</p>
-              <p class="mt-1 text-xs text-muted">
-                Permintaan: {{ decideForm.title }} ({{ decideForm.quantity }} Orang) oleh {{ decideForm.requester_name }}
-              </p>
-            </div>
-            <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" @click="closeDecideDialog" />
+    <div v-if="decideDialogOpen" class="ess-modal-backdrop" role="dialog" aria-modal="true">
+      <button type="button" class="absolute inset-0" aria-label="Tutup" @click="closeDecideDialog" />
+      <div class="ess-modal-panel relative max-h-[88vh] w-full max-w-lg overflow-y-auto">
+        <div class="mb-4 flex items-start justify-between gap-4 border-b border-slate-200 pb-3 dark:border-slate-800">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
+              Proses Keputusan Manpower
+            </h3>
+            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {{ decideForm.title }} ({{ decideForm.quantity }} Orang) oleh {{ decideForm.requester_name }}
+            </p>
           </div>
-        </template>
+          <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" @click="closeDecideDialog" />
+        </div>
 
         <form class="space-y-4" @submit.prevent="submitDecision">
           <div>
-            <label class="mb-1 block text-sm font-medium text-muted">Keputusan</label>
+            <label class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Keputusan</label>
             <select v-model="decideForm.status" :class="formControlClass">
               <option value="approved">Setujui (Approved)</option>
               <option value="rejected">Tolak (Rejected)</option>
             </select>
           </div>
 
-          <div v-if="decideForm.status === 'approved'" class="space-y-3 border border-default rounded-lg p-3 bg-muted/5">
+          <div
+            v-if="decideForm.status === 'approved'"
+            class="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40"
+          >
             <div>
-              <label class="mb-1 block text-xs font-semibold text-highlighted">Link Lowongan Kerja</label>
+              <label class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Link Lowongan Kerja
+              </label>
               <select v-model="decideForm.vacancy_link_mode" :class="formControlClass">
                 <option value="new">Buat lowongan baru otomatis</option>
                 <option value="existing">Hubungkan ke lowongan yang sudah ada</option>
@@ -640,7 +774,9 @@ onMounted(load)
               </select>
             </div>
             <div v-if="decideForm.vacancy_link_mode === 'existing'">
-              <label class="mb-1 block text-xs font-medium text-muted">Pilih Lowongan Aktif</label>
+              <label class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                Pilih Lowongan Aktif
+              </label>
               <select v-model="decideForm.vacancy_id" required :class="formControlClass">
                 <option value="">Pilih lowongan...</option>
                 <option v-for="v in vacancies" :key="v.id" :value="v.id">
@@ -649,7 +785,9 @@ onMounted(load)
               </select>
             </div>
             <div>
-              <label class="mb-1 block text-xs font-medium text-muted">Tugaskan PIC Recruiter (Opsional)</label>
+              <label class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                Tugaskan PIC Recruiter (Opsional)
+              </label>
               <select v-model="decideForm.pic_hiring_nik" :class="formControlClass">
                 <option value="">-- Belum Ditugaskan --</option>
                 <option v-for="r in recruiters" :key="r.nik" :value="r.nik">
@@ -660,57 +798,62 @@ onMounted(load)
           </div>
 
           <div>
-            <label class="mb-1 block text-sm font-medium text-muted">Catatan Keputusan / HRD Notes</label>
+            <label class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Catatan Keputusan / HRD Notes
+            </label>
             <textarea
               v-model="decideForm.hrd_notes"
               rows="3"
               placeholder="Tuliskan catatan dari HRD (wajib diisi jika ditolak)"
               :required="decideForm.status === 'rejected'"
               :class="formControlClass"
-            ></textarea>
+            />
           </div>
 
-          <div class="flex justify-end gap-2 border-t border-default pt-4">
-            <UButton type="button" label="Batal" color="neutral" variant="ghost" @click="closeDecideDialog" />
-            <UButton type="submit" label="Simpan Keputusan" :loading="isSubmitting" />
+          <div class="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <button type="button" class="ess-secondary-btn" @click="closeDecideDialog">Batal</button>
+            <button type="submit" class="ess-primary-btn" :disabled="isSubmitting">
+              {{ isSubmitting ? 'Menyimpan...' : 'Simpan Keputusan' }}
+            </button>
           </div>
         </form>
-      </UCard>
+      </div>
     </div>
 
     <!-- Manage Hiring Dialog -->
-    <div
-      v-if="hiringDialogOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-    >
-      <button type="button" class="absolute inset-0 bg-slate-950/60" @click="closeHiringDialog"></button>
-      <UCard class="relative max-h-[88vh] w-full max-w-lg overflow-hidden">
-        <template #header>
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <p class="text-sm font-semibold text-highlighted">Kelola Operasional Rekrutmen</p>
-              <p class="mt-1 text-xs text-muted">Posisi: {{ hiringForm.title }}</p>
-            </div>
-            <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" @click="closeHiringDialog" />
+    <div v-if="hiringDialogOpen" class="ess-modal-backdrop" role="dialog" aria-modal="true">
+      <button type="button" class="absolute inset-0" aria-label="Tutup" @click="closeHiringDialog" />
+      <div class="ess-modal-panel relative max-h-[88vh] w-full max-w-lg overflow-y-auto">
+        <div class="mb-4 flex items-start justify-between gap-4 border-b border-slate-200 pb-3 dark:border-slate-800">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
+              Kelola Operasional Rekrutmen
+            </h3>
+            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Posisi: {{ hiringForm.title }}
+            </p>
           </div>
-        </template>
+          <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" @click="closeHiringDialog" />
+        </div>
 
         <form class="space-y-4" @submit.prevent="submitHiringUpdate">
           <div>
-            <label class="mb-1 block text-xs font-medium text-muted">Status Operasional Hiring</label>
+            <label class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Status Operasional Hiring
+            </label>
             <select v-model="hiringForm.hiring_status" required :class="formControlClass">
               <option value="accepted">Accepted (Pengajuan Diterima)</option>
-              <option value="ongoing">Ongoing (Proses Sourcing & Interview)</option>
-              <option value="hired">Hired (Kandidat Terpilih & Terpenuhi)</option>
+              <option value="ongoing">Ongoing (Proses Sourcing &amp; Interview)</option>
+              <option value="hired">Hired (Kandidat Terpilih &amp; Terpenuhi)</option>
               <option value="canceled">Canceled (Dibatalkan)</option>
               <option value="rejected">Rejected (Ditolak)</option>
             </select>
           </div>
 
           <div>
-            <label class="mb-1 block text-xs font-medium text-muted">PIC Hiring (Recruiter Ditugaskan)</label>
+            <label class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              PIC Hiring (Recruiter Ditugaskan)
+            </label>
             <select v-model="hiringForm.pic_hiring_nik" :class="formControlClass">
               <option value="">-- Pilih PIC Recruiter --</option>
               <option v-for="r in recruiters" :key="r.nik" :value="r.nik">
@@ -720,9 +863,11 @@ onMounted(load)
           </div>
 
           <!-- Integrasi Lowongan Kerja -->
-          <div class="rounded-lg border border-default p-3 bg-muted/5 space-y-2">
+          <div class="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
             <div class="flex items-center justify-between">
-              <label class="text-xs font-semibold text-highlighted">Status Lowongan Kerja (Job Vacancy)</label>
+              <label class="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                Status Lowongan Kerja
+              </label>
               <UBadge v-if="hiringForm.vacancy" color="success" variant="soft" size="xs">
                 Terhubung: #{{ hiringForm.vacancy.id }}
               </UBadge>
@@ -731,37 +876,44 @@ onMounted(load)
               </UBadge>
             </div>
 
-            <div v-if="hiringForm.vacancy" class="text-xs text-muted flex flex-wrap items-center justify-between gap-2 pt-1">
-              <span>Lowongan: <strong class="text-highlighted">{{ hiringForm.vacancy.title }}</strong> ({{ (hiringForm.vacancy.status || 'open').toUpperCase() }})</span>
-              <div class="flex gap-2">
+            <div
+              v-if="hiringForm.vacancy"
+              class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-600 dark:text-slate-300"
+            >
+              <span>
+                Lowongan: <strong class="text-slate-900 dark:text-slate-100">{{ hiringForm.vacancy.title }}</strong>
+                ({{ (hiringForm.vacancy.status || 'open').toUpperCase() }})
+              </span>
+              <div class="flex gap-3">
                 <RouterLink
                   to="/hr/recruitment/vacancies"
-                  class="text-primary hover:underline font-medium inline-flex items-center gap-1"
+                  class="font-medium text-blue-600 hover:underline dark:text-blue-400"
                 >
-                  Daftar Lowongan &rarr;
+                  Daftar Lowongan →
                 </RouterLink>
                 <RouterLink
                   :to="`/hr/recruitment/candidates?vacancy_id=${hiringForm.vacancy.id}`"
-                  class="text-primary hover:underline font-medium inline-flex items-center gap-1"
+                  class="font-medium text-blue-600 hover:underline dark:text-blue-400"
                 >
-                  Pipeline Pelamar &rarr;
+                  Pipeline Pelamar →
                 </RouterLink>
               </div>
             </div>
 
             <div v-else class="space-y-2 pt-1">
-              <p class="text-[11px] text-muted">
-                Pengajuan ini sudah disetujui, namun belum terhubung ke lowongan kerja. Hubungkan agar calon kandidat bisa mendaftar atau dimasukkan ke pipeline:
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                Pengajuan ini belum terhubung ke lowongan kerja. Hubungkan agar calon kandidat dapat
+                diproses ke pipeline:
               </p>
-              <div>
-                <select v-model="hiringForm.vacancy_link_mode" :class="formControlClass">
-                  <option value="none">Belum dihubungkan sekarang</option>
-                  <option value="new">Buat Lowongan Baru Otomatis (Status: Open)</option>
-                  <option value="existing">Hubungkan ke Lowongan Aktif yang Ada</option>
-                </select>
-              </div>
+              <select v-model="hiringForm.vacancy_link_mode" :class="formControlClass">
+                <option value="none">Belum dihubungkan sekarang</option>
+                <option value="new">Buat Lowongan Baru Otomatis (Status: Open)</option>
+                <option value="existing">Hubungkan ke Lowongan Aktif yang Ada</option>
+              </select>
               <div v-if="hiringForm.vacancy_link_mode === 'existing'">
-                <label class="mb-1 block text-xs font-medium text-muted">Pilih Lowongan Aktif</label>
+                <label class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                  Pilih Lowongan Aktif
+                </label>
                 <select v-model="hiringForm.vacancy_id" required :class="formControlClass">
                   <option value="">Pilih lowongan...</option>
                   <option v-for="v in vacancies" :key="v.id" :value="v.id">
@@ -774,31 +926,39 @@ onMounted(load)
 
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="mb-1 block text-xs font-medium text-muted">Target Mulai (Start Date)</label>
+              <label class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Target Mulai
+              </label>
               <input v-model="hiringForm.start_date" type="date" :class="formControlClass" />
             </div>
             <div>
-              <label class="mb-1 block text-xs font-medium text-muted">Tanggal Selesai (Finished Date)</label>
+              <label class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Tanggal Selesai
+              </label>
               <input v-model="hiringForm.finished_date" type="date" :class="formControlClass" />
             </div>
           </div>
 
           <div>
-            <label class="mb-1 block text-xs font-medium text-muted">Catatan Perkembangan / HRD Notes</label>
+            <label class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Catatan Perkembangan / HRD Notes
+            </label>
             <textarea
               v-model="hiringForm.hrd_notes"
               rows="3"
               placeholder="Catatan progres kandidat atau kendala rekrutmen..."
               :class="formControlClass"
-            ></textarea>
+            />
           </div>
 
-          <div class="flex justify-end gap-2 border-t border-default pt-4">
-            <UButton type="button" label="Batal" color="neutral" variant="ghost" @click="closeHiringDialog" />
-            <UButton type="submit" label="Simpan Perubahan" :loading="isSubmitting" />
+          <div class="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <button type="button" class="ess-secondary-btn" @click="closeHiringDialog">Batal</button>
+            <button type="submit" class="ess-primary-btn" :disabled="isSubmitting">
+              {{ isSubmitting ? 'Menyimpan...' : 'Simpan Perubahan' }}
+            </button>
           </div>
         </form>
-      </UCard>
+      </div>
     </div>
   </section>
 </template>

@@ -443,42 +443,40 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="space-y-5">
-    <!-- Top Header + Inline Stats -->
-    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+  <section class="ess-page space-y-5">
+    <header class="ess-header">
       <div>
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-2xl font-semibold text-highlighted">Role Master</h1>
+          <h2 class="ess-title">Role Master</h2>
           <span
             v-if="!loading && !loadError"
-            class="rounded-md bg-elevated px-2.5 py-0.5 text-xs font-medium text-muted"
+            class="rounded-full bg-elevated px-2.5 py-0.5 text-xs font-semibold text-muted ring-1 ring-default"
           >
             {{ summaryStats.totalRoles }} Role · {{ summaryStats.activeRoles }} Aktif ·
             {{ summaryStats.customRoles }} Kustom · {{ summaryStats.activeMenus }} Menu
           </span>
         </div>
-        <p class="mt-1 text-sm text-muted">
+        <p class="ess-subtitle">
           Pilih role di panel kiri untuk mengatur hak akses halaman, atau kelola menu sistem secara
           global.
         </p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <UButton
-          color="neutral"
-          variant="outline"
-          icon="i-lucide-user-cog"
-          label="Buka Role Akses"
+        <button
+          type="button"
+          class="ess-secondary-btn"
           @click="router.push({ name: 'menu-access' })"
-        />
-        <UButton
-          color="primary"
-          icon="i-lucide-plus"
-          label="Tambah Role Baru"
-          @click="startNewRole"
-        />
+        >
+          <UIcon name="i-lucide-user-cog" class="size-4 text-muted" />
+          <span>Buka Role Akses</span>
+        </button>
+        <button type="button" class="ess-primary-btn" @click="startNewRole">
+          <UIcon name="i-lucide-plus" class="size-4" />
+          <span>Tambah Role Baru</span>
+        </button>
       </div>
-    </div>
+    </header>
 
     <UAlert
       v-if="loadError"

@@ -3951,176 +3951,235 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section v-if="!isLargeScreen" class="flex min-h-[calc(100vh-10rem)] items-center justify-center px-4 py-10">
-    <div class="w-full max-w-xl rounded-2xl border border-default bg-default p-6 text-center shadow-sm sm:p-10">
-      <span class="mx-auto flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary">
-        <UIcon name="i-lucide-monitor-up" class="size-8" />
+  <section v-if="!isLargeScreen" class="ess-page flex min-h-[calc(100vh-10rem)] items-center justify-center">
+    <div class="ess-card w-full max-w-xl p-6 text-center sm:p-10">
+      <span class="mx-auto flex size-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
+        <UIcon name="i-lucide-monitor-up" class="size-7" />
       </span>
-      <h2 class="mt-5 text-xl font-bold text-highlighted">Layar Perangkat Terlalu Kecil</h2>
-      <p class="mx-auto mt-3 max-w-md text-sm leading-6 text-muted">
+      <h2 class="mt-4 text-lg font-bold text-slate-900 dark:text-slate-100">Layar Perangkat Terlalu Kecil</h2>
+      <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600 dark:text-slate-300">
         Halaman Pipeline Pelamar hanya dapat diakses melalui perangkat dengan lebar layar minimal
-        <strong class="text-highlighted">1080 px</strong>.
+        <strong class="text-slate-900 dark:text-slate-100">1080 px</strong>.
       </p>
-      <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
+      <p class="mx-auto mt-1.5 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">
         Silakan gunakan laptop, notebook, atau komputer desktop dengan layar yang lebih besar untuk
         mengakses halaman ini.
       </p>
-      <div
-        class="mt-6 inline-flex items-center gap-2 rounded-lg border border-default bg-muted/10 px-4 py-2 text-xs text-muted">
-        <UIcon name="i-lucide-info" class="size-4 shrink-0 text-primary" />
+      <div class="mt-5 inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">
+        <UIcon name="i-lucide-info" class="size-4 shrink-0 text-blue-600 dark:text-blue-400" />
         Perbesar jendela browser jika perangkat Anda sudah mendukung resolusi tersebut.
       </div>
     </div>
   </section>
 
-  <section v-else class="recruitment-page space-y-6 p-4 sm:p-6 lg:p-8">
-    <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+  <section v-else class="ess-page space-y-5">
+    <header class="ess-header !mb-0">
       <div>
-        <h2 class="text-2xl font-semibold text-highlighted">Pipeline Pelamar (Recruitment)</h2>
-        <p class="mt-1 text-sm text-muted">
-          Pantau tahapan pelamar kerja dan kelola profil kandidat secara internal.
+        <h1 class="ess-title">Pipeline Pelamar</h1>
+        <p class="ess-subtitle">
+          Kelola tahapan seleksi, evaluasi wawancara, offering, hingga onboarding kandidat dalam satu workspace.
         </p>
       </div>
-      <div class="flex gap-2">
-        <UButton size="sm" color="neutral" variant="soft" icon="i-lucide-plus" label="Tambah Pelamar"
-          @click="openCreateDialog" />
+      <div class="flex flex-wrap items-center gap-2">
+        <RouterLink :to="{ name: 'hr-recruitment-dashboard' }" class="ess-secondary-btn">
+          <UIcon name="i-lucide-chart-no-axes-combined" class="size-4" />
+          <span>Dashboard</span>
+        </RouterLink>
+        <RouterLink :to="{ name: 'hr-recruitment-interview-agenda' }" class="ess-secondary-btn">
+          <UIcon name="i-lucide-calendar-range" class="size-4" />
+          <span>Agenda Interview</span>
+        </RouterLink>
+        <button type="button" class="ess-primary-btn" @click="openCreateDialog">
+          <UIcon name="i-lucide-plus" class="size-4" />
+          <span>Tambah Pelamar</span>
+        </button>
       </div>
-    </div>
+    </header>
 
     <AlertToastBridge :message="message" :error="errorMessage" />
 
-    <!-- Main Split View Layout -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <!-- Left Panel: Candidates List (Col span 4) -->
-      <UCard class="lg:col-span-4 lg:sticky lg:top-20 max-h-[calc(100vh-120px)] flex flex-col"
-        :ui="{ body: 'p-0 flex-1 overflow-hidden flex flex-col' }">
-        <template #header>
-          <div class="space-y-4">
-            <div class="flex items-center justify-between">
-              <span class="text-sm font-bold text-highlighted uppercase tracking-wide">
-                {{ filteredCandidates.length }} Kandidat
-              </span>
-            </div>
-            <div class="flex flex-col gap-2">
-              <input v-model="search" type="search" placeholder="Cari nama, email, hp..."
-                class="w-full rounded-lg border border-default bg-default px-3 py-2 text-sm text-highlighted outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" />
-              <div class="grid grid-cols-2 gap-2">
-                <select v-model="selectedSort"
-                  class="rounded-lg border border-default bg-default px-3 py-2 text-sm text-highlighted outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 w-full font-medium">
-                  <option value="name_asc">Urutkan: Nama (A - Z)</option>
-                  <option value="name_desc">Urutkan: Nama (Z - A)</option>
-                  <option value="date_desc">Urutkan: Tgl Melamar (Terbaru)</option>
-                  <option value="date_asc">Urutkan: Tgl Melamar (Terlama)</option>
-                </select>
-                <select v-model="selectedDepartmentFilter"
-                  class="rounded-lg border border-default bg-default px-3 py-2 text-sm text-highlighted outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 w-full">
-                  <option value="">Semua Dept</option>
-                  <option v-for="d in availableDepartments" :key="d" :value="d">{{ d }}</option>
-                </select>
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <select v-model="selectedVacancyFilter"
-                  class="rounded-lg border border-default bg-default px-3 py-2 text-sm text-highlighted outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 w-full">
-                  <option value="">Semua Lowongan</option>
-                  <option v-for="v in vacancies" :key="v.id" :value="v.id">{{ v.title }}</option>
-                </select>
-                <select v-model="selectedPicFilter"
-                  class="rounded-lg border border-default bg-default px-3 py-2 text-sm text-highlighted outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 w-full">
-                  <option value="">Semua PIC</option>
-                  <option v-for="emp in hrbpStaffEmployees" :key="emp.nik" :value="emp.nik">
-                    {{ emp.name }}
-                  </option>
-                </select>
-              </div>
-              <div>
-                <USelectMenu v-model="selectedStatusFilters" :items="stages" value-key="key" label-key="label"
-                  placeholder="Filter Tahap" multiple class="w-full">
-                  <!-- Custom trigger display -->
-                  <template #default>
-                    <div class="flex items-center gap-1 overflow-hidden max-w-full">
-                      <span v-if="!selectedStatusFilters.length" class="text-muted/60 text-xs">Filter Tahap</span>
-                      <div v-else class="flex items-center gap-1 flex-wrap max-w-full">
-                        <span v-for="statusKey in selectedStatusFilters" :key="statusKey"
-                          class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border shadow-xs"
-                          :class="`stage-${getStageClass(statusKey)}`">
-                          <span class="w-1 h-1 rounded-full" :class="`stage-bullet-${getStageClass(statusKey)}`"></span>
-                          {{ getStageLabel(statusKey) }}
-                        </span>
-                      </div>
-                    </div>
-                  </template>
+    <!-- Pipeline Stage Filter Strip -->
+    <div class="ess-card p-3">
+      <div class="flex items-center gap-2 overflow-x-auto pb-0.5">
+        <button
+          type="button"
+          class="inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition"
+          :class="
+            !selectedStatusFilters.length
+              ? 'border-blue-600 bg-blue-600 text-white'
+              : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+          "
+          @click="selectedStatusFilters = []"
+        >
+          <span>Semua Tahap</span>
+          <span
+            class="rounded-full px-1.5 py-0.5 text-[11px] font-bold"
+            :class="!selectedStatusFilters.length ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'"
+          >
+            {{ candidates.length }}
+          </span>
+        </button>
 
-                  <!-- Custom leading bullet in dropdown list -->
-                  <template #item-leading="{ item }">
-                    <span class="size-2 rounded-full shrink-0"
-                      :class="`stage-bullet-${getStageClass(item.key)}`"></span>
-                  </template>
+        <button
+          v-for="stg in stages"
+          :key="stg.key"
+          type="button"
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition"
+          :class="
+            selectedStatusFilters.includes(stg.key)
+              ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-500/20 dark:text-blue-200'
+              : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-slate-700'
+          "
+          @click="
+            selectedStatusFilters = selectedStatusFilters.includes(stg.key)
+              ? selectedStatusFilters.filter((k) => k !== stg.key)
+              : [...selectedStatusFilters, stg.key]
+          "
+        >
+          <UIcon :name="stg.icon" class="size-3.5 opacity-80" />
+          <span>{{ stg.label }}</span>
+          <span
+            class="rounded-full px-1.5 py-0.5 text-[11px] font-bold"
+            :class="
+              selectedStatusFilters.includes(stg.key)
+                ? 'bg-blue-600/15 text-blue-700 dark:bg-blue-400/20 dark:text-blue-200'
+                : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+            "
+          >
+            {{ candidates.filter((c) => c.status === stg.key).length }}
+          </span>
+        </button>
+      </div>
+    </div>
 
-                  <!-- Custom label styling in dropdown list -->
-                  <template #item-label="{ item }">
-                    <span class="font-bold text-xs" :class="`dropdown-text-stage-${getStageClass(item.key)}`">{{
-                      item.label }}</span>
-                  </template>
-                </USelectMenu>
-              </div>
-            </div>
+    <!-- Unified ATS Master-Detail Workspace -->
+    <div class="ess-card grid grid-cols-1 items-start overflow-x-clip lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[350px_minmax(0,1fr)]">
+      <!-- Left Rail: Candidate Directory -->
+      <aside class="flex max-h-[70vh] flex-col border-b border-slate-200 bg-slate-50/40 lg:sticky lg:top-20 lg:h-[calc(100vh-6.5rem)] lg:max-h-none lg:border-b-0 lg:border-r dark:border-slate-800 dark:bg-slate-900/30">
+        <div class="space-y-2.5 border-b border-slate-200 p-3.5 dark:border-slate-800">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Direktori Pelamar
+            </span>
+            <span class="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+              {{ filteredCandidates.length }} tampil
+            </span>
           </div>
-        </template>
 
-        <div class="overflow-y-auto flex-1 p-2 space-y-2 bg-default">
-          <!-- Department Grouped Candidate List -->
-          <div v-for="group in groupedCandidatesByDepartment" :key="group.department"
-            class="rounded-lg border border-default bg-default overflow-hidden">
-            <!-- Department Section Header -->
-            <div @click="collapsedDepartments[group.department] = !collapsedDepartments[group.department]"
-              class="sticky top-0 z-10 flex items-center justify-between px-3 py-2 bg-muted/20 backdrop-blur-xs cursor-pointer hover:bg-muted/35 transition-colors"
-              :class="{ 'border-b border-default': !collapsedDepartments[group.department] }">
-              <div class="flex items-center gap-2 min-w-0">
-                <UIcon name="i-lucide-building-2" class="size-4 text-primary shrink-0" />
-                <span class="text-xs font-bold text-highlighted uppercase tracking-wider truncate">
+          <div class="relative">
+            <UIcon
+              name="i-lucide-search"
+              class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              v-model="search"
+              type="search"
+              placeholder="Cari nama, email, atau nomor HP..."
+              class="ess-input pl-9"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <select v-model="selectedSort" class="ess-input text-xs">
+              <option value="name_asc">Nama (A - Z)</option>
+              <option value="name_desc">Nama (Z - A)</option>
+              <option value="date_desc">Terbaru</option>
+              <option value="date_asc">Terlama</option>
+            </select>
+            <select v-model="selectedDepartmentFilter" class="ess-input text-xs">
+              <option value="">Semua Dept</option>
+              <option v-for="d in availableDepartments" :key="d" :value="d">{{ d }}</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <select v-model="selectedVacancyFilter" class="ess-input text-xs">
+              <option value="">Semua Lowongan</option>
+              <option v-for="v in vacancies" :key="v.id" :value="v.id">{{ v.title }}</option>
+            </select>
+            <select v-model="selectedPicFilter" class="ess-input text-xs">
+              <option value="">Semua PIC</option>
+              <option v-for="emp in hrbpStaffEmployees" :key="emp.nik" :value="emp.nik">
+                {{ emp.name }}
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex-1 space-y-2 overflow-y-auto p-2.5">
+          <div
+            v-for="group in groupedCandidatesByDepartment"
+            :key="group.department"
+            class="overflow-hidden rounded-xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/70"
+          >
+            <button
+              type="button"
+              class="sticky top-0 z-10 flex w-full items-center justify-between bg-slate-50 px-3 py-2 text-left transition-colors hover:bg-slate-100 dark:bg-slate-800/90 dark:hover:bg-slate-800"
+              :class="{ 'border-b border-slate-200/80 dark:border-slate-700': !collapsedDepartments[group.department] }"
+              @click="collapsedDepartments[group.department] = !collapsedDepartments[group.department]"
+            >
+              <div class="flex min-w-0 items-center gap-2">
+                <UIcon name="i-lucide-building-2" class="size-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                <span class="truncate text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">
                   {{ group.department }}
                 </span>
               </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <UBadge color="primary" variant="subtle" size="xs" :label="group.candidates.length" />
-                <UIcon :name="collapsedDepartments[group.department] ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
-                  class="size-4 text-muted transition-transform" />
+              <div class="flex shrink-0 items-center gap-1.5">
+                <span class="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                  {{ group.candidates.length }}
+                </span>
+                <UIcon
+                  :name="collapsedDepartments[group.department] ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
+                  class="size-4 text-slate-400"
+                />
               </div>
-            </div>
+            </button>
 
-            <!-- Candidates in Department -->
-            <div v-if="!collapsedDepartments[group.department]" class="divide-y divide-default">
-              <div v-for="candidate in group.candidates" :key="candidate.id" @click="selectCandidate(candidate)"
-                class="flex items-center gap-3 p-3 cursor-pointer hover:bg-muted/10 transition-colors" :class="selectedCandidate?.id === candidate.id ? 'bg-accented border-l-4 border-primary' : ''
-                  ">
-                <!-- Avatar Circle -->
-                <div class="size-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0"
-                  :class="getAvatarStyle(candidate.name).bg">
+            <div v-if="!collapsedDepartments[group.department]" class="divide-y divide-slate-100 dark:divide-slate-800">
+              <div
+                v-for="candidate in group.candidates"
+                :key="candidate.id"
+                class="flex cursor-pointer items-start gap-3 p-3 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                :class="
+                  selectedCandidate?.id === candidate.id
+                    ? 'border-l-[3px] border-blue-600 bg-blue-50/70 dark:border-blue-400 dark:bg-blue-500/15'
+                    : ''
+                "
+                @click="selectCandidate(candidate)"
+              >
+                <div
+                  class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                  :class="getAvatarStyle(candidate.name).bg"
+                >
                   {{ getInitials(candidate.name) }}
                 </div>
                 <div class="min-w-0 flex-1">
-                  <h4 class="font-bold text-sm text-highlighted truncate">
-                    {{ candidate.name }}
-                  </h4>
-                  <p class="text-xs text-muted truncate mt-0.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <h4 class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {{ candidate.name }}
+                    </h4>
+                    <span class="shrink-0 text-[11px] text-slate-400">
+                      {{ formatDate(candidate.applied_at || candidate.created_at) }}
+                    </span>
+                  </div>
+                  <p class="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
                     {{ candidate.vacancy?.title || 'Umum' }}
                   </p>
-                  <!-- Tanggal Melamar -->
-                  <div class="mt-1 flex items-center gap-1 text-[11px] text-muted">
-                    <UIcon name="i-lucide-calendar-days" class="size-3 text-primary/70 shrink-0" />
-                    <span>Melamar: {{ formatDate(candidate.applied_at || candidate.created_at) }}</span>
-                  </div>
-                  <!-- Stage & Dept Badges -->
-                  <div class="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                  <div class="mt-2 flex flex-wrap items-center gap-1.5">
                     <span
-                      class="candidate-stage-badge inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border shadow-xs transition-colors"
-                      :class="`stage-${getStageClass(candidate.status)}`">
-                      <span class="w-1.5 h-1.5 rounded-full"
-                        :class="`stage-bullet-${getStageClass(candidate.status)}`"></span>
+                      class="candidate-stage-badge inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+                      :class="`stage-${getStageClass(candidate.status)}`"
+                    >
+                      <span
+                        class="size-1.5 rounded-full"
+                        :class="`stage-bullet-${getStageClass(candidate.status)}`"
+                      />
                       {{ getStageLabel(candidate.status) }}
                     </span>
-                    <span v-if="candidate.is_duplicate"
-                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                    <span
+                      v-if="candidate.is_duplicate"
+                      class="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
+                    >
                       <UIcon name="i-lucide-copy" class="size-3" />
                       Duplicate
                     </span>
@@ -4130,110 +4189,176 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div v-if="!filteredCandidates.length" class="text-center text-sm text-muted py-12">
+          <div v-if="!filteredCandidates.length" class="py-14 text-center text-sm text-slate-500">
             Tidak ada pelamar ditemukan.
           </div>
         </div>
-      </UCard>
+      </aside>
 
-      <!-- Right Panel: Candidate Details (Col span 8) -->
-      <UCard v-if="selectedCandidate" class="lg:col-span-8 shadow-sm">
-        <div v-if="loadingDetails" class="py-20 text-center text-sm text-muted">
-          Memuat detail pelamar...
+      <!-- Right Canvas: Candidate Detail & Workflow -->
+      <div v-if="selectedCandidate" class="min-w-0 p-5 sm:p-6">
+        <div v-if="loadingDetails" class="flex flex-col items-center justify-center gap-2 py-24 text-sm text-slate-500">
+          <UIcon name="i-lucide-loader-circle" class="size-6 animate-spin text-blue-600" />
+          <span>Memuat detail pelamar...</span>
         </div>
         <div v-else>
-          <!-- Header: Avatar, Name, Info, Edit/Delete Actions -->
-          <div
-            class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-default pb-6 mb-6">
-            <div class="flex items-center gap-4">
-              <!-- Candidate Photo with Camera Upload Overlay -->
-              <div class="relative group">
-                <img v-if="activeCandidate.photo_path"
+          <!-- Candidate Summary Header -->
+          <div class="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-start dark:border-slate-800">
+            <div class="flex items-start gap-4">
+              <div class="group relative shrink-0">
+                <img
+                  v-if="activeCandidate.photo_path"
                   :src="`/api/hr/recruitment/candidates/${activeCandidate.id}/photo`"
-                  class="size-16 rounded-full object-cover shrink-0" />
-                <div v-else class="size-16 rounded-full flex items-center justify-center font-bold text-2xl shrink-0"
-                  :class="getAvatarStyle(activeCandidate.name).bg">
+                  class="size-14 rounded-2xl object-cover"
+                />
+                <div
+                  v-else
+                  class="flex size-14 items-center justify-center rounded-2xl text-lg font-bold"
+                  :class="getAvatarStyle(activeCandidate.name).bg"
+                >
                   {{ getInitials(activeCandidate.name) }}
                 </div>
-                <label
-                  class="absolute inset-0 flex items-center justify-center bg-black/40 rounded-full opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity">
+                <label class="absolute inset-0 flex cursor-pointer items-center justify-center rounded-2xl bg-black/45 opacity-0 transition-opacity group-hover:opacity-100">
                   <UIcon name="i-lucide-camera" class="size-5 text-white" />
-                  <input type="file" accept="image/*" class="hidden" :disabled="updatingStage"
-                    @change="uploadPhoto($event)" />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    class="hidden"
+                    :disabled="updatingStage"
+                    @change="uploadPhoto($event)"
+                  />
                 </label>
               </div>
-              <div>
-                <div class="flex items-center gap-2 flex-wrap">
-                  <h3 class="text-xl font-bold text-highlighted">
+
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">
                     {{ activeCandidate.name }}
-                  </h3>
-                  <span v-if="activeCandidate.is_duplicate"
-                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                  </h2>
+                  <span
+                    class="candidate-stage-badge inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                    :class="`stage-${getStageClass(activeCandidate.status)}`"
+                  >
+                    <span
+                      class="size-1.5 rounded-full"
+                      :class="`stage-bullet-${getStageClass(activeCandidate.status)}`"
+                    />
+                    {{ getStageLabel(activeCandidate.status) }}
+                  </span>
+                  <span
+                    v-if="activeCandidate.is_duplicate"
+                    class="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300"
+                  >
                     <UIcon name="i-lucide-copy" class="size-3.5" />
-                    Melamar >1 Lowongan (Duplicate)
+                    Duplicate
                   </span>
                 </div>
-                <p class="text-sm text-muted mt-1 flex flex-wrap gap-x-2 gap-y-1">
+
+                <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                  <span class="inline-flex items-center gap-1">
+                    <UIcon name="i-lucide-briefcase" class="size-3.5 text-slate-400" />
+                    {{ activeCandidate.vacancy?.title || 'Umum (Tanpa lowongan)' }}
+                  </span>
+                  <span>•</span>
                   <span>{{ activeCandidate.email }}</span>
-                  <span class="text-muted/40">•</span>
+                  <span>•</span>
                   <span>{{ activeCandidate.phone || '-' }}</span>
-                </p>
+                </div>
               </div>
             </div>
-            <!-- Candidate Quick Actions -->
-            <div class="flex gap-2 flex-wrap">
-              <!-- History Track Record Button -->
-              <UButton v-if="previousApplications.length" size="sm" type="button" variant="soft" color="primary"
-                icon="i-lucide-history" :label="`History (${previousApplications.length})`" :disabled="updatingStage"
-                @click="historyModalOpen = true" />
 
-              <!-- CV Actions -->
-              <UButton v-if="activeCandidate.resume_path" size="sm" type="button" variant="outline" color="neutral"
-                icon="i-lucide-file-text" label="Lihat CV" :disabled="updatingStage"
-                @click="previewResume(activeCandidate)" />
-              <label v-else class="cursor-pointer" :class="{ 'opacity-60 cursor-not-allowed': updatingStage }">
-                <span
-                  class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-default rounded-lg hover:bg-muted/10 transition text-highlighted bg-default shadow-sm">
+            <!-- Quick Actions -->
+            <div class="flex flex-wrap items-center gap-2">
+              <UButton
+                v-if="previousApplications.length"
+                size="sm"
+                type="button"
+                variant="soft"
+                color="primary"
+                icon="i-lucide-history"
+                :label="`History (${previousApplications.length})`"
+                :disabled="updatingStage"
+                @click="historyModalOpen = true"
+              />
+
+              <UButton
+                v-if="activeCandidate.resume_path"
+                size="sm"
+                type="button"
+                variant="outline"
+                color="neutral"
+                icon="i-lucide-file-text"
+                label="Lihat CV"
+                :disabled="updatingStage"
+                @click="previewResume(activeCandidate)"
+              />
+              <label v-else class="cursor-pointer" :class="{ 'cursor-not-allowed opacity-60': updatingStage }">
+                <span class="ess-secondary-btn py-1.5 text-xs">
                   <UIcon name="i-lucide-upload" class="size-3.5" />
-                  Upload CV
+                  <span>Upload CV</span>
                 </span>
-                <input type="file" accept=".pdf" class="hidden" :disabled="updatingStage"
-                  @change="triggerResumeUpload($event, activeCandidate)" />
+                <input
+                  type="file"
+                  accept=".pdf"
+                  class="hidden"
+                  :disabled="updatingStage"
+                  @change="triggerResumeUpload($event, activeCandidate)"
+                />
               </label>
 
-              <!-- Badge: Kandidat Sudah Diterima -->
-              <UBadge v-if="activeCandidate.status === 'hired'" color="green" variant="subtle"
-                class="whitespace-nowrap text-xs font-semibold bg-green-50 dark:bg-green-500 text-green-800 dark:text-green-100">
-                ✓ Sudah Diterima
-              </UBadge>
+              <span
+                v-if="activeCandidate.status === 'hired'"
+                class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+              >
+                <UIcon name="i-lucide-check-circle-2" class="size-3.5" />
+                Sudah Diterima
+              </span>
 
-              <UButton v-if="activeCandidate.status !== 'hired'" size="sm" variant="outline" color="neutral"
-                icon="i-lucide-pencil" label="Edit" :disabled="updatingStage"
-                @click="openEditDialog(activeCandidate)" />
+              <UButton
+                v-if="activeCandidate.status !== 'hired'"
+                size="sm"
+                variant="outline"
+                color="neutral"
+                icon="i-lucide-pencil"
+                label="Edit"
+                :disabled="updatingStage"
+                @click="openEditDialog(activeCandidate)"
+              />
             </div>
           </div>
 
           <!-- Duplicate / Other Applications Alert Banner -->
-          <div v-if="activeCandidate.is_duplicate || (activeCandidate.other_applications && activeCandidate.other_applications.length)"
-            class="mb-6 rounded-xl border border-amber-500/40 bg-amber-500/10 dark:bg-amber-950/30 p-4 space-y-3">
-            <div class="flex items-center justify-between gap-3 flex-wrap">
+          <div
+            v-if="activeCandidate.is_duplicate || (activeCandidate.other_applications && activeCandidate.other_applications.length)"
+            class="mt-5 space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-500/30 dark:bg-amber-500/10"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
-                <UIcon name="i-lucide-copy" class="size-4.5 text-amber-700 dark:text-amber-400 shrink-0" />
-                <span class="font-bold text-sm text-slate-950 dark:text-amber-100">Kandidat Ini Melamar di Lowongan / Posisi Lain</span>
+                <UIcon name="i-lucide-copy" class="size-4 shrink-0 text-amber-700 dark:text-amber-300" />
+                <span class="text-sm font-semibold text-slate-900 dark:text-amber-100">
+                  Kandidat Ini Melamar di Lowongan Lain
+                </span>
               </div>
-              <UButton size="xs" variant="solid" color="neutral" icon="i-lucide-history"
-                label="Lihat History Complete" class="cursor-pointer font-semibold shadow-xs" @click="historyModalOpen = true" />
+              <button type="button" class="ess-secondary-btn py-1 text-xs" @click="historyModalOpen = true">
+                <UIcon name="i-lucide-history" class="size-3.5" />
+                <span>Lihat History Lengkap</span>
+              </button>
             </div>
-            <div class="space-y-2 pt-1 border-t border-amber-500/20 text-xs">
-              <div v-for="otherApp in activeCandidate.other_applications" :key="otherApp.id"
-                class="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-amber-500/20 px-3.5 py-2.5 rounded-lg shadow-2xs">
-                <div class="truncate text-slate-800 dark:text-slate-200">
-                  <span class="font-bold text-slate-950 dark:text-white text-sm">Posisi: {{ otherApp.vacancy_title }}</span>
-                  <span v-if="otherApp.vacancy_department" class="text-slate-600 dark:text-slate-400 text-xs ml-1 font-medium">({{ otherApp.vacancy_department }})</span>
-                  <span class="text-slate-500 dark:text-slate-400 text-xs ml-2 font-mono">• #{{ otherApp.id }} • Applied: {{ formatDateTime(otherApp.created_at) }}</span>
+            <div class="space-y-1.5 border-t border-amber-200/80 pt-2 text-xs dark:border-amber-500/20">
+              <div
+                v-for="otherApp in activeCandidate.other_applications"
+                :key="otherApp.id"
+                class="flex items-center justify-between gap-2 rounded-lg border border-amber-200/70 bg-white px-3 py-2 dark:border-amber-500/20 dark:bg-slate-900"
+              >
+                <div class="truncate text-slate-700 dark:text-slate-200">
+                  <span class="font-semibold text-slate-900 dark:text-white">{{ otherApp.vacancy_title }}</span>
+                  <span v-if="otherApp.vacancy_department" class="ml-1 text-slate-500 dark:text-slate-400">
+                    ({{ otherApp.vacancy_department }})
+                  </span>
+                  <span class="ml-2 text-slate-400">• #{{ otherApp.id }} • {{ formatDateTime(otherApp.created_at) }}</span>
                 </div>
                 <span
-                  class="shrink-0 font-bold text-xs px-2.5 py-0.5 rounded-md border shadow-2xs"
+                  class="shrink-0 rounded-md border px-2 py-0.5 text-xs font-semibold"
                   :class="getStageBadgeClasses(otherApp.status)"
                 >
                   {{ getStageLabel(otherApp.status) }}
@@ -4242,171 +4367,193 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <!-- 2-Tab Navigation: Profil vs Rekrutmen -->
-          <div class="flex items-center gap-2 border-b border-default mb-6 pb-2">
-            <button type="button"
-              class="px-4 py-2 text-xs font-bold rounded-lg transition-colors flex items-center gap-2"
-              :class="activeDetailTab === 'recruitment' ? 'bg-primary text-white shadow-xs' : 'text-muted hover:bg-muted/10'"
-              @click="activeDetailTab = 'recruitment'">
+          <!-- Underline Tab Bar -->
+          <div class="mt-5 mb-6 flex items-center gap-6 border-b border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              class="inline-flex items-center gap-2 border-b-2 pb-3 text-sm font-semibold transition"
+              :class="
+                activeDetailTab === 'recruitment'
+                  ? 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300'
+                  : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+              "
+              @click="activeDetailTab = 'recruitment'"
+            >
               <UIcon name="i-lucide-git-commit" class="size-4" />
-              Proses & Pipeline Rekrutmen
+              <span>Proses &amp; Pipeline Rekrutmen</span>
             </button>
-            <button type="button"
-              class="px-4 py-2 text-xs font-bold rounded-lg transition-colors flex items-center gap-2"
-              :class="activeDetailTab === 'profile' ? 'bg-primary text-white shadow-xs' : 'text-muted hover:bg-muted/10'"
-              @click="activeDetailTab = 'profile'">
+            <button
+              type="button"
+              class="inline-flex items-center gap-2 border-b-2 pb-3 text-sm font-semibold transition"
+              :class="
+                activeDetailTab === 'profile'
+                  ? 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300'
+                  : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+              "
+              @click="activeDetailTab = 'profile'"
+            >
               <UIcon name="i-lucide-user" class="size-4" />
-              Profil & Data Pelamar
+              <span>Profil &amp; Data Pelamar</span>
             </button>
           </div>
 
           <!-- TAB 1: Profil & Data Pelamar -->
-          <div v-if="activeDetailTab === 'profile'" class="space-y-6">
-            <!-- Informasi Lowongan & Penugasan -->
-            <div class="bg-muted/5 border border-default rounded-2xl p-5 space-y-3">
-              <h4 class="text-xs font-bold text-muted uppercase tracking-wider flex items-center gap-2">
-                <UIcon name="i-lucide-briefcase" class="size-4 text-primary" />
-                Informasi Lowongan & Penugasan
+          <div v-if="activeDetailTab === 'profile'" class="space-y-4">
+            <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+              <h4 class="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <UIcon name="i-lucide-briefcase" class="size-4 text-blue-600 dark:text-blue-400" />
+                <span>Informasi Lowongan &amp; Penugasan</span>
               </h4>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <span class="text-muted block">Posisi Lowongan</span>
-                  <span class="font-bold text-highlighted mt-0.5 block">{{ activeCandidate.vacancy?.title || 'Umum (Tanpa lowongan)' }}</span>
+                  <span class="block text-xs text-slate-500 dark:text-slate-400">Posisi Lowongan</span>
+                  <span class="mt-0.5 block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {{ activeCandidate.vacancy?.title || 'Umum (Tanpa lowongan)' }}
+                  </span>
                 </div>
                 <div>
-                  <span class="text-muted block">PIC Screening</span>
-                  <span class="font-bold text-highlighted mt-0.5 block">{{
-                    getEmployeeLabelByNik(activeCandidate.pic_nik)
-                  }}</span>
+                  <span class="block text-xs text-slate-500 dark:text-slate-400">PIC Screening</span>
+                  <span class="mt-0.5 block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {{ getEmployeeLabelByNik(activeCandidate.pic_nik) }}
+                  </span>
                 </div>
                 <div>
-                  <span class="text-muted block">Atasan Langsung</span>
-                  <span class="font-bold text-highlighted mt-0.5 block">{{
-                    (activeCandidate.atasan_langsung_nik || activeCandidate.atasan_langsung)
-                      ? getEmployeeLabelByNik(activeCandidate.atasan_langsung_nik || activeCandidate.atasan_langsung)
-                      : '-'
-                  }}</span>
-                </div>
-
-              </div>
-            </div>
-
-            <!-- Detail Diri & Kontak -->
-            <div class="bg-muted/5 border border-default rounded-2xl p-5 space-y-3">
-              <h4 class="text-xs font-bold text-muted uppercase tracking-wider flex items-center gap-2">
-                <UIcon name="i-lucide-user" class="size-4 text-primary" />
-                Profil & Kontak Pelamar
-              </h4>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-                <div>
-                  <span class="text-muted block">Nama Lengkap</span>
-                  <span class="font-bold text-highlighted mt-0.5 block">{{ activeCandidate.name }}</span>
-                </div>
-                <div>
-                  <span class="text-muted block">Email</span>
-                  <span class="font-bold text-highlighted mt-0.5 block">{{ activeCandidate.email }}</span>
-                </div>
-                <div>
-                  <span class="text-muted block">Nomor Telepon / HP</span>
-                  <span class="font-bold text-highlighted mt-0.5 block">{{ activeCandidate.phone || '-' }}</span>
-                </div>
-                <div>
-                  <span class="text-muted block">Status Pernikahan</span>
-                  <span class="font-bold text-highlighted mt-0.5 block">{{ activeCandidate.marital_status || '-'
-                  }}</span>
-                </div>
-                <div>
-                  <span class="text-muted block">Kerabat di Hompimplay</span>
-                  <span class="font-bold text-highlighted mt-0.5 block">{{ activeCandidate.known_person || '-' }}</span>
-                </div>
-                <div>
-                  <span class="text-muted block">Perusahaan Terakhir</span>
-                  <span class="font-bold text-highlighted mt-0.5 block">{{ activeCandidate.last_company || '-' }}</span>
+                  <span class="block text-xs text-slate-500 dark:text-slate-400">Atasan Langsung</span>
+                  <span class="mt-0.5 block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {{
+                      (activeCandidate.atasan_langsung_nik || activeCandidate.atasan_langsung)
+                        ? getEmployeeLabelByNik(activeCandidate.atasan_langsung_nik || activeCandidate.atasan_langsung)
+                        : '-'
+                    }}
+                  </span>
                 </div>
               </div>
             </div>
 
-            <!-- Pendidikan & Finansial -->
-            <div class="bg-muted/5 border border-default rounded-2xl p-5 space-y-3">
-              <h4 class="text-xs font-bold text-muted uppercase tracking-wider flex items-center gap-2">
-                <UIcon name="i-lucide-graduation-cap" class="size-4 text-primary" />
-                Pendidikan & Kompensasi
+            <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+              <h4 class="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <UIcon name="i-lucide-user" class="size-4 text-blue-600 dark:text-blue-400" />
+                <span>Profil &amp; Kontak Pelamar</span>
               </h4>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
-                  <span class="text-muted block">Pendidikan Terakhir</span>
-                  <span class="font-bold text-highlighted mt-0.5 block">{{ activeCandidate.education_level || '-' }} ({{
-                    activeCandidate.education_major || '-' }})</span>
+                  <span class="block text-xs text-slate-500 dark:text-slate-400">Nama Lengkap</span>
+                  <span class="mt-0.5 block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {{ activeCandidate.name }}
+                  </span>
                 </div>
                 <div>
-                  <span class="text-muted block">Gaji Terakhir (Take Home Pay)</span>
-                  <span class="font-bold text-highlighted mt-0.5 block">Rp {{ activeCandidate.previous_salary ?
-                    Number(activeCandidate.previous_salary).toLocaleString('id-ID') : '-' }}</span>
+                  <span class="block text-xs text-slate-500 dark:text-slate-400">Email</span>
+                  <span class="mt-0.5 block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {{ activeCandidate.email }}
+                  </span>
                 </div>
                 <div>
-                  <span class="text-muted block">Ekspektasi Gaji (Take Home Pay)</span>
-                  <span class="font-bold text-highlighted mt-0.5 block">Rp {{ activeCandidate.expected_salary ?
-                    Number(activeCandidate.expected_salary).toLocaleString('id-ID') : '-' }}</span>
+                  <span class="block text-xs text-slate-500 dark:text-slate-400">Nomor Telepon / HP</span>
+                  <span class="mt-0.5 block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {{ activeCandidate.phone || '-' }}
+                  </span>
                 </div>
                 <div>
-                  <span class="text-muted block">Sumber Info Lowongan</span>
-                  <span class="font-bold text-highlighted mt-0.5 block">{{ activeCandidate.referred_from || '-'
-                  }}</span>
+                  <span class="block text-xs text-slate-500 dark:text-slate-400">Status Pernikahan</span>
+                  <span class="mt-0.5 block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {{ activeCandidate.marital_status || '-' }}
+                  </span>
+                </div>
+                <div>
+                  <span class="block text-xs text-slate-500 dark:text-slate-400">Kerabat di Hompimplay</span>
+                  <span class="mt-0.5 block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {{ activeCandidate.known_person || '-' }}
+                  </span>
+                </div>
+                <div>
+                  <span class="block text-xs text-slate-500 dark:text-slate-400">Perusahaan Terakhir</span>
+                  <span class="mt-0.5 block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {{ activeCandidate.last_company || '-' }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+              <h4 class="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <UIcon name="i-lucide-graduation-cap" class="size-4 text-blue-600 dark:text-blue-400" />
+                <span>Pendidikan &amp; Kompensasi</span>
+              </h4>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <span class="block text-xs text-slate-500 dark:text-slate-400">Pendidikan Terakhir</span>
+                  <span class="mt-0.5 block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {{ activeCandidate.education_level || '-' }} ({{ activeCandidate.education_major || '-' }})
+                  </span>
+                </div>
+                <div>
+                  <span class="block text-xs text-slate-500 dark:text-slate-400">Gaji Terakhir (THP)</span>
+                  <span class="mt-0.5 block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    Rp {{ activeCandidate.previous_salary ? Number(activeCandidate.previous_salary).toLocaleString('id-ID') : '-' }}
+                  </span>
+                </div>
+                <div>
+                  <span class="block text-xs text-slate-500 dark:text-slate-400">Ekspektasi Gaji (THP)</span>
+                  <span class="mt-0.5 block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    Rp {{ activeCandidate.expected_salary ? Number(activeCandidate.expected_salary).toLocaleString('id-ID') : '-' }}
+                  </span>
+                </div>
+                <div>
+                  <span class="block text-xs text-slate-500 dark:text-slate-400">Sumber Info Lowongan</span>
+                  <span class="mt-0.5 block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {{ activeCandidate.referred_from || '-' }}
+                  </span>
                 </div>
               </div>
             </div>
 
             <!-- History & Track Record Lamaran Sebelumnya -->
-            <div v-if="previousApplications.length" class="bg-muted/5 border border-default rounded-2xl p-5 space-y-3">
+            <div v-if="previousApplications.length" class="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <h4 class="text-xs font-bold text-muted uppercase tracking-wider flex items-center gap-2">
-                  <UIcon name="i-lucide-history" class="size-4 text-primary" />
-                  History & Track Record Lamaran Sebelumnya
+                <h4 class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  <UIcon name="i-lucide-history" class="size-4 text-blue-600 dark:text-blue-400" />
+                  <span>History &amp; Track Record Lamaran Sebelumnya</span>
                 </h4>
                 <div class="flex items-center gap-2">
-                  <span
-                    class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold bg-primary/10 text-primary border border-primary/20 shrink-0">
-                    <UIcon name="i-lucide-layers" class="size-3.5" />
-                    {{ previousApplications.length }} Lamaran Terdeteksi
+                  <span class="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                    {{ previousApplications.length }} Lamaran
                   </span>
-                  <UButton size="xs" variant="soft" color="primary" icon="i-lucide-external-link" class="font-semibold"
-                    label="Buka Full Rekam Jejak (Hasil & Dokumen)" @click="historyModalOpen = true" />
+                  <button type="button" class="ess-secondary-btn py-1 text-xs" @click="historyModalOpen = true">
+                    <UIcon name="i-lucide-external-link" class="size-3.5" />
+                    <span>Buka Rekam Jejak Lengkap</span>
+                  </button>
                 </div>
               </div>
 
-              <p class="text-xs text-muted">
-                Rekam jejak lamaran sebelumnya dari kandidat dengan email ({{ activeCandidate.email }}) atau nomor
-                telepon ({{
-                  activeCandidate.phone || '-' }}) yang sama.
-              </p>
-              <div class="space-y-3 pt-1">
-                <div v-for="prev in previousApplications" :key="prev.id"
-                  class="rounded-xl border border-default/70 bg-card p-4 text-xs space-y-2.5 shadow-2xs">
+              <div class="space-y-2.5">
+                <div
+                  v-for="prev in previousApplications"
+                  :key="prev.id"
+                  class="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-800/30"
+                >
                   <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="font-bold text-highlighted text-sm">{{ prev.vacancy_title }}</span>
+                    <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">{{ prev.vacancy_title }}</span>
                     <UBadge :color="getStageBadgeColor(prev.status)" variant="soft" size="xs">
                       {{ getStageLabel(prev.status) }}
                     </UBadge>
                   </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-muted">
-                    <div>
-                      <span>Tanggal Apply:</span>
-                      <span class="font-semibold text-highlighted ml-1">{{ formatDateTime(prev.applied_at) }}</span>
-                    </div>
-                    <div>
-                      <span>Cocok Berdasarkan:</span>
-                      <span class="font-semibold text-primary ml-1 uppercase">{{ prev.matched_by === 'email' ? 'Email' : 'No. Telepon' }}</span>
-                    </div>
+                  <div class="flex flex-wrap gap-x-4 gap-y-1 text-slate-500 dark:text-slate-400">
+                    <span>Apply: <strong class="text-slate-800 dark:text-slate-200">{{ formatDateTime(prev.applied_at) }}</strong></span>
+                    <span>Cocok via: <strong class="text-blue-600 dark:text-blue-400">{{ prev.matched_by === 'email' ? 'Email' : 'No. Telepon' }}</strong></span>
                   </div>
-                  <div v-if="prev.notes" class="rounded-lg bg-muted/10 p-2.5 text-muted text-[11px]">
-                    <span class="font-bold block text-highlighted mb-0.5">Catatan Lamaran:</span>
+                  <div v-if="prev.notes" class="rounded-lg bg-white p-2.5 text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                    <span class="mb-0.5 block font-semibold text-slate-900 dark:text-slate-100">Catatan Lamaran:</span>
                     <p class="whitespace-pre-wrap">{{ prev.notes }}</p>
                   </div>
-                  <div v-if="(prev.stage_histories || []).length" class="text-[11px] pt-1 border-t border-default/30">
-                    <span class="font-semibold text-muted block mb-1">Riwayat Tahap yang Pernah Dilewati:</span>
+                  <div v-if="(prev.stage_histories || []).length" class="border-t border-slate-200/70 pt-2 dark:border-slate-800">
+                    <span class="mb-1.5 block font-semibold text-slate-500 dark:text-slate-400">Riwayat Tahap:</span>
                     <div class="flex flex-wrap gap-1.5">
-                      <span v-for="sh in prev.stage_histories" :key="sh.changed_at"
-                        class="px-2 py-0.5 rounded-md bg-muted/20 text-highlighted border border-default/40 font-medium">
+                      <span
+                        v-for="sh in prev.stage_histories"
+                        :key="sh.changed_at"
+                        class="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      >
                         {{ getStageLabel(sh.stage) }} ({{ formatDate(sh.changed_at) }})
                       </span>
                     </div>
@@ -4414,11 +4561,13 @@ onBeforeUnmount(() => {
                 </div>
               </div>
             </div>
-            <div v-else
-              class="bg-muted/5 border border-default rounded-2xl p-4 text-xs text-muted flex items-center justify-between">
+            <div
+              v-else
+              class="flex items-center justify-between rounded-xl border border-slate-200 p-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400"
+            >
               <span class="flex items-center gap-2">
-                <UIcon name="i-lucide-history" class="size-4 text-muted" />
-                History & Track Record: Tidak ada rekam jejak lamaran sebelumnya untuk email / no. telp ini.
+                <UIcon name="i-lucide-history" class="size-4" />
+                Tidak ada rekam jejak lamaran sebelumnya untuk email / nomor telepon ini.
               </span>
               <span class="font-semibold text-emerald-600 dark:text-emerald-400">Pelamar Baru</span>
             </div>
@@ -4426,73 +4575,70 @@ onBeforeUnmount(() => {
 
           <!-- TAB 2: Proses & Pipeline Rekrutmen -->
           <div v-show="activeDetailTab === 'recruitment'">
-            <!-- Stepper Component -->
-            <div class="mb-8 bg-muted/5 border border-default rounded-2xl p-6 overflow-x-auto">
-              <div class="min-w-[600px] flex items-center justify-between relative px-0">
-                <!-- Connector Line -->
-                <div class="absolute top-[58px] left-[48px] right-[48px] h-0.5 bg-default z-0"></div>
-                <!-- Completed Highlight Line -->
-                <div
-                  class="absolute top-[58px] left-[54px] right-[54px] h-0.5 origin-left bg-primary z-0 transition-transform duration-300"
-                  :style="{
-                    transform: `scaleX(${currentStageIndex >= 0 ? currentStageIndex / (stepperStages.length - 1) : 0})`,
-                  }"></div>
-
-                <!-- Steps -->
-                <div v-for="(stage, idx) in stepperStages" :key="stage.key"
-                  class="flex flex-col items-center relative z-10 w-24">
-                  <!-- Label above bullet (for even steps: Screening, Case Study, Reference Check, PKB) -->
-                  <span v-if="idx % 2 !== 0"
-                    class="mb-2 text-xs font-semibold text-center leading-tight select-none h-8 flex items-end justify-center"
-                    :class="stage.key === displayedStageKey
-                      ? 'text-primary font-bold'
-                      : idx <= currentStageIndex
-                        ? 'text-highlighted font-medium'
-                        : 'text-muted'
-                      ">
-                    {{ stage.label }}
+            <!-- NEW Compact Horizontal Stage Progress Bar -->
+            <div class="mb-6 rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/30">
+              <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    Progres Tahap Seleksi
                   </span>
-                  <div v-else class="h-8 mb-2"></div>
-
-                  <!-- Step Circle -->
-                  <button type="button"
-                    class="candidate-step-bullet size-9 rounded-full flex items-center justify-center font-semibold text-sm transition-all duration-300"
-                    :disabled="activeCandidate.status === 'rejected' || idx > currentStageIndex" :title="idx <= currentStageIndex
-                      ? `Lihat tahap ${stage.label}`
-                      : `Tahap ${stage.label} belum dilewati`
-                      " :aria-label="idx <= currentStageIndex
-                        ? `Lihat tahap ${stage.label}`
-                        : `Tahap ${stage.label} belum dilewati`
-                        " :aria-current="stage.key === displayedStageKey ? 'step' : undefined"
-                    @click="viewPipelineStage(stage, idx)" :class="[
-                      activeCandidate.status === 'rejected'
-                        ? 'bg-muted text-muted-dimmed border-2 border-default'
-                        : idx < currentStageIndex
-                          ? 'bg-primary/10 text-primary border-2 border-primary/30 cursor-pointer hover:scale-105'
-                          : idx === currentStageIndex
-                            ? 'bg-primary text-white font-bold cursor-pointer hover:scale-105 shadow-md shadow-primary/20'
-                            : 'bg-default text-muted border-2 border-default cursor-not-allowed',
-                      stage.key === displayedStageKey
-                        ? 'ring-4 ring-primary/25 scale-105'
-                        : '',
-                    ]">
-                    <UIcon v-if="idx < currentStageIndex" name="i-lucide-check" class="size-4.5" aria-hidden="true" />
-                    <span v-else class="text-xs font-bold">{{ idx + 1 }}</span>
-                  </button>
-
-                  <!-- Label below bullet (for odd steps: Applied, Wawancara HR, Wawancara User, Offering, Hired & Onboard) -->
-                  <span v-if="idx % 2 === 0"
-                    class="mt-2 text-xs font-semibold text-center leading-tight select-none h-8 flex items-start justify-center"
-                    :class="stage.key === displayedStageKey
-                      ? 'text-primary font-bold'
-                      : idx <= currentStageIndex
-                        ? 'text-highlighted font-medium'
-                        : 'text-muted'
-                      ">
-                    {{ stage.label }}
+                  <span class="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                    Tahap {{ Math.max(1, currentStageIndex + 1) }} / {{ stepperStages.length }}
                   </span>
-                  <div v-else class="h-8 mt-2"></div>
                 </div>
+                <span class="text-xs text-slate-500 dark:text-slate-400">
+                  Klik tahap yang sudah dilewati untuk meninjau riwayat &amp; dokumennya
+                </span>
+              </div>
+
+              <div class="mb-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                <div
+                  class="h-full rounded-full bg-blue-600 transition-all duration-300"
+                  :style="{
+                    width: `${currentStageIndex >= 0 ? ((currentStageIndex + 1) / stepperStages.length) * 100 : 0}%`,
+                  }"
+                />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+                <button
+                  v-for="(stage, idx) in stepperStages"
+                  :key="stage.key"
+                  type="button"
+                  :disabled="activeCandidate.status === 'rejected' || idx > currentStageIndex"
+                  :title="idx <= currentStageIndex ? `Lihat tahap ${stage.label}` : `Tahap ${stage.label} belum dilewati`"
+                  :aria-current="stage.key === displayedStageKey ? 'step' : undefined"
+                  class="flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold transition"
+                  :class="[
+                    activeCandidate.status === 'rejected'
+                      ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-800 dark:bg-slate-900/40'
+                      : stage.key === displayedStageKey
+                        ? 'border-blue-600 bg-blue-600 text-white shadow-xs'
+                        : idx < currentStageIndex
+                          ? 'cursor-pointer border-blue-200 bg-white text-slate-800 hover:border-blue-400 dark:border-blue-500/30 dark:bg-slate-900 dark:text-slate-100'
+                          : idx === currentStageIndex
+                            ? 'cursor-pointer border-blue-400 bg-blue-50 text-blue-800 dark:border-blue-400 dark:bg-blue-500/15 dark:text-blue-200'
+                            : 'cursor-not-allowed border-slate-200/70 bg-white/50 text-slate-400 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-500',
+                  ]"
+                  @click="viewPipelineStage(stage, idx)"
+                >
+                  <span
+                    class="flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+                    :class="
+                      stage.key === displayedStageKey
+                        ? 'bg-white/20 text-white'
+                        : idx < currentStageIndex
+                          ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/20 dark:text-blue-300'
+                          : idx === currentStageIndex
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-slate-100 text-slate-400 dark:bg-slate-800'
+                    "
+                  >
+                    <UIcon v-if="idx < currentStageIndex" name="i-lucide-check" class="size-3" />
+                    <span v-else>{{ idx + 1 }}</span>
+                  </span>
+                  <span class="truncate">{{ stage.label }}</span>
+                </button>
               </div>
             </div>
 
@@ -6123,16 +6269,18 @@ onBeforeUnmount(() => {
 
           </div>
         </div>
-      </UCard>
+      </div>
 
       <!-- Empty State if no candidates at all -->
-      <UCard v-else class="lg:col-span-8 text-center py-20 text-muted">
-        <span class="i-lucide-users size-12 mx-auto text-muted/30"></span>
-        <h3 class="mt-4 font-semibold text-highlighted">Belum Ada Pelamar</h3>
-        <p class="mt-1 text-sm text-muted">
-          Silakan tambah pelamar baru untuk memulai pipeline rekrutmen.
+      <div v-else class="flex flex-col items-center justify-center px-6 py-24 text-center">
+        <span class="flex size-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800">
+          <UIcon name="i-lucide-users" class="size-6" />
+        </span>
+        <h3 class="mt-4 text-base font-semibold text-slate-900 dark:text-slate-100">Belum Ada Pelamar Dipilih</h3>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Pilih kandidat dari direktori di sebelah kiri atau tambah pelamar baru untuk memulai pipeline.
         </p>
-      </UCard>
+      </div>
     </div>
 
     <!-- Onboarding Verification & Import Dialog -->
@@ -8305,16 +8453,16 @@ onBeforeUnmount(() => {
 }
 
 .form-group-sm label {
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .form-control-sm {
   width: 100% !important;
-  padding: 6px 10px !important;
-  font-size: 12px !important;
+  padding: 7px 10px !important;
+  font-size: 13px !important;
   background-color: #ffffff !important;
   border: 1px solid #d1d5db !important;
-  border-radius: 6px !important;
+  border-radius: 8px !important;
   color: #1f2937 !important;
   outline: none !important;
   transition:
@@ -8322,7 +8470,8 @@ onBeforeUnmount(() => {
     box-shadow 0.15s ease-in-out !important;
 }
 
-.dark .form-control-sm {
+.dark .form-control-sm,
+.portal-dark .form-control-sm {
   background-color: #1f2937 !important;
   border-color: #374151 !important;
   color: #f3f4f6 !important;
@@ -8334,22 +8483,22 @@ onBeforeUnmount(() => {
   cursor: not-allowed !important;
 }
 
-.dark .form-control-sm:disabled {
+.dark .form-control-sm:disabled,
+.portal-dark .form-control-sm:disabled {
   background-color: #374151 !important;
   color: #6b7280 !important;
 }
 
 .form-control-sm:focus {
-  border-color: #3b82f6 !important;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2) !important;
+  border-color: #1d4ed8 !important;
+  box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.16) !important;
 }
 
 .previous-documents-panel {
-  padding: 20px;
-  border: 1px solid var(--ui-border);
-  border-radius: 18px;
-  background: var(--ui-bg);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+  padding: 18px;
+  border: 1px solid var(--hris-border, var(--ui-border));
+  border-radius: 14px;
+  background: var(--hris-surface, var(--ui-bg));
 }
 
 .previous-documents-grid {
@@ -8365,23 +8514,19 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 12px;
   padding: 13px 14px;
-  border: 1px solid var(--ui-border);
+  border: 1px solid var(--hris-border, var(--ui-border));
   border-radius: 12px;
-  background: var(--ui-bg);
-  color: var(--ui-text-highlighted);
+  background: var(--hris-surface, var(--ui-bg));
+  color: var(--hris-text, var(--ui-text-highlighted));
   text-align: left;
   cursor: pointer;
-  transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    transform 160ms ease;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
 .previous-document-card:hover,
 .previous-document-card:focus-visible {
-  border-color: var(--ui-primary);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--ui-primary) 12%, transparent);
-  transform: translateY(-1px);
+  border-color: #1d4ed8;
+  background: var(--hris-surface-subtle, var(--ui-bg-muted));
   outline: none;
 }
 
@@ -8393,28 +8538,28 @@ onBeforeUnmount(() => {
 
 .previous-document-stage {
   margin-bottom: 3px;
-  color: var(--ui-primary);
-  font-size: 9.5px;
-  font-weight: 800;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.03em;
   line-height: 1.2;
   text-transform: uppercase;
 }
 
 .previous-document-title {
-  color: var(--ui-text-highlighted);
-  font-size: 11.5px;
-  font-weight: 750;
-  line-height: 1.3;
+  color: var(--hris-text, var(--ui-text-highlighted));
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
 .previous-document-meta {
-  margin-top: 5px;
-  color: var(--ui-text-dimmed);
-  font-size: 9.5px;
+  margin-top: 4px;
+  color: var(--hris-muted, var(--ui-text-dimmed));
+  font-size: 12px;
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 1.3;
 }
 
 .previous-document-action {

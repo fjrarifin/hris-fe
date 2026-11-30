@@ -386,18 +386,34 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="recruitment-page space-y-6 p-4 sm:p-6 lg:p-8">
-    <div>
-      <h2 class="text-2xl font-semibold text-highlighted">Koreksi Absensi</h2>
-      <p class="mt-1 text-sm text-muted">
-        Lengkapi jam masuk/pulang, atau ubah hari menjadi Cuti, PH, atau Extra Off dengan pemakaian
-        saldo karyawan.
-      </p>
-    </div>
+  <section class="ess-page space-y-5">
+    <header class="ess-header">
+      <div>
+        <h2 class="ess-title">Koreksi Absensi</h2>
+        <p class="ess-subtitle">
+          Lengkapi jam masuk/pulang, atau ubah hari menjadi Cuti, PH, atau Extra Off dengan pemakaian
+          saldo karyawan.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="ess-secondary-btn"
+          :disabled="autoCorrectingAll || loading"
+          @click="autoCorrectAll"
+        >
+          <UIcon
+            :name="autoCorrectingAll ? 'i-lucide-loader-circle' : 'i-lucide-wand-2'"
+            :class="['size-4 text-amber-600 dark:text-amber-400', autoCorrectingAll && 'animate-spin']"
+          />
+          <span>{{ autoCorrectingAll ? 'Memproses...' : 'Auto Koreksi Semua' }}</span>
+        </button>
+      </div>
+    </header>
 
     <AlertToastBridge :message="message" :error="errorMessage" />
 
-    <UCard title="Filter Data Koreksi Absensi">
+    <UCard title="Filter Data Koreksi Absensi" class="ess-card">
       <form class="space-y-4" @submit.prevent="load(1)">
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <label class="text-sm text-muted">

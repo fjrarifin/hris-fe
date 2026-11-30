@@ -155,44 +155,34 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="recruitment-page payroll-dashboard space-y-6 p-4 pb-12 sm:p-6 lg:p-8">
-    <!-- Hero Section -->
-    <div class="dashboard-hero rounded-2xl p-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+  <div class="ess-page payroll-dashboard space-y-5">
+    <header class="ess-header">
       <div>
-        <div class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-primary">
-          <UIcon name="i-lucide-badge-percent" class="size-3.5" />
-          <span>Compensation &amp; Payroll Analytics</span>
-        </div>
-        <h1 class="text-2xl font-bold tracking-tight text-highlighted mt-1">Dashboard Payroll</h1>
-        <p class="mt-1 text-sm text-muted">
-          Pantau kompensasi karyawan, tren biaya manpower bulanan, dan efisiensi pengeluaran gaji unit <strong class="text-highlighted font-semibold">HomPimPlay</strong>.
+        <h2 class="ess-title">Dashboard Payroll</h2>
+        <p class="ess-subtitle">
+          Pantau kompensasi karyawan, tren biaya manpower bulanan, dan efisiensi pengeluaran gaji
+          unit HomPim Play.
         </p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <UButton
-          icon="i-lucide-wallet-cards"
-          color="neutral"
-          variant="outline"
-          label="Master Payroll"
-          to="/payroll/master"
-        />
-        <UButton
-          icon="i-lucide-calculator"
-          color="primary"
-          label="Proses Payroll"
-          to="/payroll/process"
-        />
-        <UButton
-          icon="i-lucide-refresh-cw"
-          color="neutral"
-          variant="outline"
-          :loading="loading"
-          label="Perbarui"
-          @click="loadDashboard"
-        />
+        <button type="button" class="ess-secondary-btn" :disabled="loading" @click="loadDashboard">
+          <UIcon
+            name="i-lucide-refresh-cw"
+            :class="['size-4 text-muted', loading && 'animate-spin']"
+          />
+          <span>Perbarui</span>
+        </button>
+        <RouterLink to="/payroll/master" class="ess-secondary-btn">
+          <UIcon name="i-lucide-wallet-cards" class="size-4 text-muted" />
+          <span>Master Payroll</span>
+        </RouterLink>
+        <RouterLink to="/payroll/process" class="ess-primary-btn">
+          <UIcon name="i-lucide-calculator" class="size-4" />
+          <span>Proses Payroll</span>
+        </RouterLink>
       </div>
-    </div>
+    </header>
 
     <!-- Filter Card -->
     <div class="dashboard-panel rounded-2xl p-4">
@@ -801,263 +791,39 @@ onMounted(() => {
 </template>
 
 <style>
-/* Global Theme-Aware CSS Variables specifically for Payroll Dashboard */
-.portal-light .payroll-dashboard .dashboard-hero {
-  border: 1px solid #bfdbfe;
-  background:
-    radial-gradient(circle at 90% 0%, rgba(59, 130, 246, 0.12), transparent 40%),
-    linear-gradient(135deg, rgba(239, 246, 255, 0.95), #ffffff 60%, #f8fafc);
-  box-shadow: 0 4px 20px -2px rgba(37, 99, 235, 0.06);
+.payroll-dashboard .dashboard-panel,
+.payroll-dashboard .kpi-card {
+  border: 1px solid var(--hris-border);
+  background: var(--hris-surface);
+  box-shadow: var(--hris-shadow-sm);
 }
 
-.portal-light .payroll-dashboard .dashboard-panel {
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+.payroll-dashboard .kpi-card:hover {
+  border-color: var(--hris-brand);
 }
 
-.portal-light .payroll-dashboard .kpi-card {
-  border: 1px solid var(--kpi-border, #e2e8f0);
-  background: var(--kpi-bg, #ffffff);
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+.payroll-dashboard .kpi-card .kpi-icon {
+  background: var(--hris-brand-soft);
+  color: var(--hris-brand);
 }
 
-.portal-light .payroll-dashboard .kpi-card--blue {
-  --kpi-border: #bfdbfe;
-  --kpi-bg: linear-gradient(135deg, #eff6ff 0%, #ffffff 80%);
-}
-.portal-light .payroll-dashboard .kpi-card--blue .kpi-icon {
-  background: #dbeafe;
-  color: #1d4ed8;
-}
-.portal-light .payroll-dashboard .kpi-card--blue .kpi-label {
-  color: #1e40af;
+.payroll-dashboard .kpi-card .kpi-label {
+  color: var(--hris-text-muted);
 }
 
-.portal-light .payroll-dashboard .kpi-card--emerald {
-  --kpi-border: #a7f3d0;
-  --kpi-bg: linear-gradient(135deg, #ecfdf5 0%, #ffffff 80%);
-}
-.portal-light .payroll-dashboard .kpi-card--emerald .kpi-icon {
-  background: #d1fae5;
-  color: #047857;
-}
-.portal-light .payroll-dashboard .kpi-card--emerald .kpi-label {
-  color: #065f46;
+.payroll-dashboard .kpi-card--emerald .kpi-icon {
+  background: var(--hris-success-soft);
+  color: var(--hris-success);
 }
 
-.portal-light .payroll-dashboard .kpi-card--indigo {
-  --kpi-border: #c7d2fe;
-  --kpi-bg: linear-gradient(135deg, #eef2ff 0%, #ffffff 80%);
-}
-.portal-light .payroll-dashboard .kpi-card--indigo .kpi-icon {
-  background: #e0e7ff;
-  color: #4338ca;
-}
-.portal-light .payroll-dashboard .kpi-card--indigo .kpi-label {
-  color: #3730a3;
+.payroll-dashboard .kpi-card--amber .kpi-icon,
+.payroll-dashboard .kpi-card--orange .kpi-icon {
+  background: var(--hris-warning-soft);
+  color: var(--hris-warning);
 }
 
-.portal-light .payroll-dashboard .kpi-card--amber {
-  --kpi-border: #fde68a;
-  --kpi-bg: linear-gradient(135deg, #fffbeb 0%, #ffffff 80%);
-}
-.portal-light .payroll-dashboard .kpi-card--amber .kpi-icon {
-  background: #fef3c7;
-  color: #b45309;
-}
-.portal-light .payroll-dashboard .kpi-card--amber .kpi-label {
-  color: #92400e;
-}
-
-.portal-light .payroll-dashboard .kpi-card--orange {
-  --kpi-border: #fed7aa;
-  --kpi-bg: linear-gradient(135deg, #fff7ed 0%, #ffffff 80%);
-}
-.portal-light .payroll-dashboard .kpi-card--orange .kpi-icon {
-  background: #ffedd5;
-  color: #c2410c;
-}
-.portal-light .payroll-dashboard .kpi-card--orange .kpi-label {
-  color: #9a3412;
-}
-
-.portal-light .payroll-dashboard .kpi-card--teal {
-  --kpi-border: #99f6e4;
-  --kpi-bg: linear-gradient(135deg, #f0fdfa 0%, #ffffff 80%);
-}
-.portal-light .payroll-dashboard .kpi-card--teal .kpi-icon {
-  background: #ccfbf1;
-  color: #0f766e;
-}
-.portal-light .payroll-dashboard .kpi-card--teal .kpi-label {
-  color: #115e59;
-}
-
-.portal-light .payroll-dashboard .kpi-card--rose {
-  --kpi-border: #fecdd3;
-  --kpi-bg: linear-gradient(135deg, #fff1f2 0%, #ffffff 80%);
-}
-.portal-light .payroll-dashboard .kpi-card--rose .kpi-icon {
-  background: #ffe4e6;
-  color: #be123c;
-}
-.portal-light .payroll-dashboard .kpi-card--rose .kpi-label {
-  color: #9f1239;
-}
-
-.portal-light .payroll-dashboard .kpi-card--purple {
-  --kpi-border: #e9d5ff;
-  --kpi-bg: linear-gradient(135deg, #faf5ff 0%, #ffffff 80%);
-}
-.portal-light .payroll-dashboard .kpi-card--purple .kpi-icon {
-  background: #f3e8ff;
-  color: #7e22ce;
-}
-.portal-light .payroll-dashboard .kpi-card--purple .kpi-label {
-  color: #6b21a8;
-}
-
-.portal-light .payroll-dashboard .kpi-card--cyan {
-  --kpi-border: #a5f3fc;
-  --kpi-bg: linear-gradient(135deg, #ecfeff 0%, #ffffff 80%);
-}
-.portal-light .payroll-dashboard .kpi-card--cyan .kpi-icon {
-  background: #cffafe;
-  color: #0e7490;
-}
-.portal-light .payroll-dashboard .kpi-card--cyan .kpi-label {
-  color: #155e75;
-}
-
-/* ======================================================== */
-/* DARK MODE (Active when parent has .portal-dark)           */
-/* ======================================================== */
-.portal-dark .payroll-dashboard .dashboard-hero {
-  border: 1px solid rgba(59, 130, 246, 0.25);
-  background:
-    radial-gradient(circle at 90% 0%, rgba(59, 130, 246, 0.15), transparent 50%),
-    linear-gradient(135deg, #0f172a 0%, #111c32 100%);
-  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.4);
-}
-
-.portal-dark .payroll-dashboard .dashboard-panel {
-  border: 1px solid rgba(148, 163, 184, 0.12);
-  background: #111c32;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-}
-
-.portal-dark .payroll-dashboard .kpi-card {
-  border: 1px solid var(--kpi-border-dark, rgba(148, 163, 184, 0.12));
-  background: var(--kpi-bg-dark, #111c32);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-}
-
-.portal-dark .payroll-dashboard .kpi-card--blue {
-  --kpi-border-dark: rgba(59, 130, 246, 0.3);
-  --kpi-bg-dark: linear-gradient(135deg, rgba(30, 58, 138, 0.25) 0%, #111c32 90%);
-}
-.portal-dark .payroll-dashboard .kpi-card--blue .kpi-icon {
-  background: rgba(59, 130, 246, 0.2);
-  color: #60a5fa;
-}
-.portal-dark .payroll-dashboard .kpi-card--blue .kpi-label {
-  color: #93c5fd;
-}
-
-.portal-dark .payroll-dashboard .kpi-card--emerald {
-  --kpi-border-dark: rgba(16, 185, 129, 0.3);
-  --kpi-bg-dark: linear-gradient(135deg, rgba(6, 78, 59, 0.25) 0%, #111c32 90%);
-}
-.portal-dark .payroll-dashboard .kpi-card--emerald .kpi-icon {
-  background: rgba(16, 185, 129, 0.2);
-  color: #34d399;
-}
-.portal-dark .payroll-dashboard .kpi-card--emerald .kpi-label {
-  color: #6ee7b7;
-}
-
-.portal-dark .payroll-dashboard .kpi-card--indigo {
-  --kpi-border-dark: rgba(99, 102, 241, 0.3);
-  --kpi-bg-dark: linear-gradient(135deg, rgba(49, 46, 129, 0.25) 0%, #111c32 90%);
-}
-.portal-dark .payroll-dashboard .kpi-card--indigo .kpi-icon {
-  background: rgba(99, 102, 241, 0.2);
-  color: #818cf8;
-}
-.portal-dark .payroll-dashboard .kpi-card--indigo .kpi-label {
-  color: #a5b4fc;
-}
-
-.portal-dark .payroll-dashboard .kpi-card--amber {
-  --kpi-border-dark: rgba(245, 158, 11, 0.3);
-  --kpi-bg-dark: linear-gradient(135deg, rgba(120, 53, 15, 0.25) 0%, #111c32 90%);
-}
-.portal-dark .payroll-dashboard .kpi-card--amber .kpi-icon {
-  background: rgba(245, 158, 11, 0.2);
-  color: #fbbf24;
-}
-.portal-dark .payroll-dashboard .kpi-card--amber .kpi-label {
-  color: #fde68a;
-}
-
-.portal-dark .payroll-dashboard .kpi-card--orange {
-  --kpi-border-dark: rgba(249, 115, 22, 0.3);
-  --kpi-bg-dark: linear-gradient(135deg, rgba(124, 45, 18, 0.25) 0%, #111c32 90%);
-}
-.portal-dark .payroll-dashboard .kpi-card--orange .kpi-icon {
-  background: rgba(249, 115, 22, 0.2);
-  color: #fb923c;
-}
-.portal-dark .payroll-dashboard .kpi-card--orange .kpi-label {
-  color: #fdba74;
-}
-
-.portal-dark .payroll-dashboard .kpi-card--teal {
-  --kpi-border-dark: rgba(20, 184, 166, 0.3);
-  --kpi-bg-dark: linear-gradient(135deg, rgba(19, 78, 74, 0.25) 0%, #111c32 90%);
-}
-.portal-dark .payroll-dashboard .kpi-card--teal .kpi-icon {
-  background: rgba(20, 184, 166, 0.2);
-  color: #2dd4bf;
-}
-.portal-dark .payroll-dashboard .kpi-card--teal .kpi-label {
-  color: #5eead4;
-}
-
-.portal-dark .payroll-dashboard .kpi-card--rose {
-  --kpi-border-dark: rgba(244, 63, 94, 0.3);
-  --kpi-bg-dark: linear-gradient(135deg, rgba(136, 19, 55, 0.25) 0%, #111c32 90%);
-}
-.portal-dark .payroll-dashboard .kpi-card--rose .kpi-icon {
-  background: rgba(244, 63, 94, 0.2);
-  color: #fb7185;
-}
-.portal-dark .payroll-dashboard .kpi-card--rose .kpi-label {
-  color: #fda4af;
-}
-
-.portal-dark .payroll-dashboard .kpi-card--purple {
-  --kpi-border-dark: rgba(168, 85, 247, 0.3);
-  --kpi-bg-dark: linear-gradient(135deg, rgba(88, 28, 135, 0.25) 0%, #111c32 90%);
-}
-.portal-dark .payroll-dashboard .kpi-card--purple .kpi-icon {
-  background: rgba(168, 85, 247, 0.2);
-  color: #c084fc;
-}
-.portal-dark .payroll-dashboard .kpi-card--purple .kpi-label {
-  color: #d8b4fe;
-}
-
-.portal-dark .payroll-dashboard .kpi-card--cyan {
-  --kpi-border-dark: rgba(6, 182, 212, 0.3);
-  --kpi-bg-dark: linear-gradient(135deg, rgba(22, 78, 99, 0.25) 0%, #111c32 90%);
-}
-.portal-dark .payroll-dashboard .kpi-card--cyan .kpi-icon {
-  background: rgba(6, 182, 212, 0.2);
-  color: #22d3ee;
-}
-.portal-dark .payroll-dashboard .kpi-card--cyan .kpi-label {
-  color: #67e8f9;
+.payroll-dashboard .kpi-card--rose .kpi-icon {
+  background: var(--hris-danger-soft);
+  color: var(--hris-danger);
 }
 </style>

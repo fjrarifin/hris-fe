@@ -59,6 +59,8 @@ const inquiryCategories = [
 
 const isUnlocked = computed(() => Boolean(unlockToken.value && remainingSeconds.value > 0))
 
+const latestPayslip = computed(() => data.value?.payslips?.[0] || null)
+
 const remainingLabel = computed(() => {
   const mins = Math.floor(remainingSeconds.value / 60)
   const secs = remainingSeconds.value % 60
@@ -340,228 +342,265 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="recruitment-page space-y-6 p-4 sm:p-6 lg:p-8">
+  <section class="ess-page space-y-5">
     <AlertToastBridge :message="successMessage" :error="errorMessage" />
 
-    <UCard>
-      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <div class="flex items-center gap-2">
-            <h2 class="text-2xl font-semibold text-highlighted">Riwayat &amp; Slip Gaji</h2>
-            <UBadge :color="isUnlocked ? 'success' : 'warning'" variant="subtle">
-              {{ isUnlocked ? `Terbuka · ${remainingLabel}` : 'Terkunci' }}
-            </UBadge>
-          </div>
-          <p class="mt-2 text-sm text-muted">
-            Arsip slip gaji resmi yang telah dikunci dan dirilis oleh HR. Nominal dilindungi verifikasi password akun dan enkripsi PDF.
+    <!-- Header -->
+    <header class="ess-header !mb-0">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="ess-title">Slip Gaji</h1>
+          <span
+            class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+            :class="
+              isUnlocked
+                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+            "
+          >
+            <UIcon :name="isUnlocked ? 'i-lucide-unlock' : 'i-lucide-lock'" class="size-3" />
+            <span>{{ isUnlocked ? `Terbuka · ${remainingLabel}` : 'Terkunci' }}</span>
+          </span>
+        </div>
+        <p class="ess-subtitle">
+          Arsip slip gaji resmi yang telah dirilis HR dengan perlindungan 2FA &amp; enkripsi PDF.
+        </p>
+      </div>
+    </header>
+
+    <!-- Focal Security & Latest Payslip Card -->
+    <div class="ess-focal-card p-5 text-white">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="space-y-1.5">
+          <p class="text-xs font-medium text-blue-100/90">
+            {{
+              isUnlocked
+                ? latestPayslip
+                  ? `Take Home Pay · ${latestPayslip.period_label}`
+                  : 'Sesi Akses Terbuka'
+                : 'Mode Privasi Aktif'
+            }}
+          </p>
+          <p class="text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">
+            {{
+              isUnlocked
+                ? latestPayslip
+                  ? formatCurrency(latestPayslip.total_dibayarkan)
+                  : 'Siap diakses'
+                : 'Rp •••••••'
+            }}
+          </p>
+          <p class="text-xs leading-relaxed text-blue-100/85">
+            {{
+              isUnlocked
+                ? `Sesi otomatis terkunci dalam ${remainingLabel}. ${data?.employee?.pdf_password_hint || ''}`
+                : 'Verifikasi password akun & OTP untuk melihat nominal dan mengunduh slip gaji resmi.'
+            }}
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <UButton
-            v-if="isUnlocked"
-            color="neutral"
-            variant="outline"
-            :icon="showAmounts ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-            @click="showAmounts = !showAmounts"
-          >
-            {{ showAmounts ? 'Sembunyikan Nominal' : 'Tampilkan Nominal' }}
-          </UButton>
-          <UButton
-            v-if="isUnlocked"
-            color="warning"
-            variant="soft"
-            icon="i-lucide-lock"
-            @click="lockSession"
-          >
-            Kunci Sekarang
-          </UButton>
-          <UButton
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <template v-if="isUnlocked">
+            <button
+              type="button"
+              class="inline-flex items-center justify-center gap-2 rounded-xl bg-white/15 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/25"
+              @click="showAmounts = !showAmounts"
+            >
+              <UIcon :name="showAmounts ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-4" />
+              <span>{{ showAmounts ? 'Sembunyikan' : 'Tampilkan Nominal' }}</span>
+            </button>
+            <button
+              type="button"
+              class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-blue-800 transition hover:bg-blue-50"
+              @click="lockSession"
+            >
+              <UIcon name="i-lucide-lock" class="size-4" />
+              <span>Kunci Sesi</span>
+            </button>
+          </template>
+          <button
             v-else
-            color="primary"
-            icon="i-lucide-shield-check"
+            type="button"
+            class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-blue-800 transition hover:bg-blue-50 sm:w-auto"
             @click="openVerifyModal(null)"
           >
-            Verifikasi untuk Buka Nominal
-          </UButton>
+            <UIcon name="i-lucide-shield-check" class="size-4" />
+            <span>Verifikasi &amp; Buka Nominal</span>
+          </button>
         </div>
       </div>
-    </UCard>
-
-    <div
-      v-if="!isUnlocked"
-      class="flex flex-col gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm sm:flex-row sm:items-center sm:justify-between"
-    >
-      <div class="flex items-start gap-3">
-        <UIcon name="i-lucide-lock-keyhole" class="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
-        <div>
-          <p class="font-semibold text-highlighted">Mode Privasi Aktif</p>
-          <p class="mt-0.5 text-muted">
-            Untuk keamanan data gaji Anda, nominal tidak dikirim sebelum verifikasi password akun. Sesi akses otomatis terkunci setelah 10 menit.
-          </p>
-        </div>
-      </div>
-      <UButton color="primary" size="sm" @click="openVerifyModal(null)">
-        Verifikasi Password
-      </UButton>
     </div>
 
-    <div
-      v-if="loading"
-      class="rounded-xl border border-default bg-default py-20 text-center"
-    >
-      <UIcon name="i-lucide-loader-circle" class="mx-auto size-7 animate-spin text-primary" />
-      <p class="mt-3 text-sm text-muted">Memuat riwayat slip gaji...</p>
+    <!-- Loading State -->
+    <div v-if="loading" class="ess-card py-16 text-center">
+      <UIcon name="i-lucide-loader-circle" class="mx-auto size-7 animate-spin text-blue-600" />
+      <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">Memuat riwayat slip gaji...</p>
     </div>
 
     <template v-else-if="data">
       <!-- Trend Chart (visible when unlocked) -->
-      <UCard v-if="isUnlocked && data.trend?.length > 0">
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <article v-if="isUnlocked && data.trend?.length > 0" class="ess-card p-4 sm:p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-base font-semibold text-highlighted">Tren Take Home Pay (12 Periode Terakhir)</h3>
-            <p class="text-xs text-muted">
-              {{ showAmounts ? 'Klik periode di daftar bawah untuk melihat rincian komponen.' : 'Klik "Tampilkan Nominal" untuk melihat angka pada grafik.' }}
+            <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Tren Take Home Pay
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              12 periode terakhir yang telah dirilis.
             </p>
           </div>
-          <UBadge color="info" variant="subtle">{{ data.employee?.pdf_password_hint }}</UBadge>
         </div>
 
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+        <div class="flex gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-4 lg:grid-cols-6">
           <div
             v-for="point in data.trend"
             :key="point.id"
-            class="flex flex-col justify-between rounded-xl border border-default bg-elevated/40 p-3"
+            class="flex min-w-[128px] shrink-0 flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 sm:min-w-0 dark:border-slate-800 dark:bg-slate-800/30"
           >
-            <div class="text-xs font-medium text-muted">{{ point.period_label }}</div>
-            <div class="my-3 h-16 flex items-end">
+            <span class="truncate text-xs font-medium text-slate-500 dark:text-slate-400">
+              {{ point.period_label }}
+            </span>
+            <div class="my-2.5 flex h-12 items-end">
               <div
-                class="w-full rounded-t-md bg-primary/80 transition-all"
+                class="w-full rounded-t bg-blue-600 transition-all"
                 :style="{
-                  height: `${Math.max(14, Math.round((Number(point.total_dibayarkan || 0) / maxTrendValue) * 100))}%`,
+                  height: `${Math.max(16, Math.round((Number(point.total_dibayarkan || 0) / maxTrendValue) * 100))}%`,
                 }"
               />
             </div>
-            <div class="text-xs font-semibold text-highlighted">
+            <span class="truncate text-xs font-semibold tabular-nums text-slate-900 dark:text-slate-100">
               {{ formatCurrency(point.total_dibayarkan) }}
-            </div>
+            </span>
           </div>
         </div>
-      </UCard>
+      </article>
 
-      <!-- Filter + Payslip History List -->
-      <div class="overflow-hidden rounded-xl border border-default bg-default">
-        <div class="flex flex-col gap-3 border-b border-default px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <!-- Payslip History List -->
+      <article class="ess-card overflow-hidden">
+        <div class="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-slate-800">
           <div>
-            <h3 class="text-base font-semibold text-highlighted">Arsip Slip Gaji</h3>
-            <p class="text-xs text-muted">Menampilkan {{ data.payslips?.length || 0 }} periode yang sudah dirilis HR.</p>
+            <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Arsip Slip Gaji</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              {{ data.payslips?.length || 0 }} periode tersedia.
+            </p>
           </div>
 
-          <div class="flex items-center gap-2">
-            <label class="text-xs font-medium text-muted" for="payslip-year-filter">Tahun:</label>
-            <select
-              id="payslip-year-filter"
-              v-model="selectedYear"
-              class="rounded-lg border border-default bg-default px-3 py-1.5 text-sm text-highlighted"
-              @change="loadPayslips"
-            >
-              <option value="">Semua Tahun</option>
-              <option v-for="year in data.available_years" :key="year" :value="String(year)">
-                {{ year }}
-              </option>
-            </select>
-          </div>
+          <select
+            id="payslip-year-filter"
+            v-model="selectedYear"
+            aria-label="Filter Tahun"
+            class="ess-input w-full sm:w-40"
+            @change="loadPayslips"
+          >
+            <option value="">Semua Tahun</option>
+            <option v-for="year in data.available_years" :key="year" :value="String(year)">
+              Tahun {{ year }}
+            </option>
+          </select>
         </div>
 
-        <div v-if="!data.payslips?.length" class="py-16 text-center">
-          <UIcon name="i-lucide-wallet-cards" class="mx-auto size-10 text-muted" />
-          <p class="mt-3 text-sm font-medium text-highlighted">Belum ada slip gaji yang dirilis.</p>
-          <p class="mt-1 text-xs text-muted">Slip gaji akan tampil otomatis setelah payroll periode terkait dikunci dan dikirim HR.</p>
+        <div v-if="!data.payslips?.length" class="px-4 py-14 text-center">
+          <UIcon name="i-lucide-wallet-cards" class="mx-auto size-9 text-slate-300 dark:text-slate-600" />
+          <p class="mt-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
+            Belum ada slip gaji yang dirilis
+          </p>
+          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Slip gaji akan muncul otomatis setelah payroll periode terkait dikunci HR.
+          </p>
         </div>
 
-        <div v-else class="divide-y divide-default">
+        <div v-else class="divide-y divide-slate-100 dark:divide-slate-800">
           <div
             v-for="item in data.payslips"
             :key="item.id"
-            class="flex flex-col gap-4 px-5 py-4 transition hover:bg-elevated/40 sm:flex-row sm:items-center sm:justify-between"
+            class="flex flex-col gap-3.5 p-4 transition hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:hover:bg-slate-800/40"
           >
-            <div class="space-y-1">
+            <div class="min-w-0 space-y-1">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="text-base font-semibold text-highlighted">{{ item.period_label }}</span>
-                <UBadge color="success" variant="subtle" size="xs">Final &amp; Dirilis</UBadge>
-                <UBadge v-if="item.inquiries_count > 0" color="info" variant="subtle" size="xs">
-                  {{ item.inquiries_count }} Pertanyaan HR
-                </UBadge>
+                <span class="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
+                  {{ item.period_label }}
+                </span>
+                <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                  Final
+                </span>
+                <span
+                  v-if="item.inquiries_count > 0"
+                  class="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+                >
+                  {{ item.inquiries_count }} Pertanyaan
+                </span>
               </div>
-              <p class="text-xs text-muted">
-                Periode {{ formatDate(item.periode_start) }} – {{ formatDate(item.periode_end) }} · Hadir {{ item.hadir }}/{{ item.hari_kerja }} hari
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                {{ formatDate(item.periode_start) }} – {{ formatDate(item.periode_end) }} · Hadir
+                {{ item.hadir }}/{{ item.hari_kerja }} hari
               </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-4">
-              <div class="text-left sm:text-right">
-                <div class="text-xs text-muted">Take Home Pay</div>
-                <div class="text-base font-bold text-highlighted">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+              <div class="flex items-baseline justify-between rounded-xl bg-slate-50 px-3 py-2 sm:block sm:bg-transparent sm:p-0 sm:text-right dark:bg-slate-800/40 sm:dark:bg-transparent">
+                <span class="text-xs text-slate-500 dark:text-slate-400">Take Home Pay</span>
+                <span class="block text-sm font-bold tabular-nums text-slate-900 sm:text-base dark:text-slate-100">
                   {{ formatCurrency(item.total_dibayarkan) }}
-                </div>
+                </span>
               </div>
 
-              <div class="flex items-center gap-2">
-                <UButton
-                  size="sm"
-                  color="neutral"
-                  variant="outline"
-                  icon="i-lucide-file-text"
+              <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+                <button
+                  type="button"
+                  class="ess-secondary-btn justify-center py-2 text-xs"
                   @click="openDetail(item.id)"
                 >
-                  Rincian
-                </UButton>
-                <UButton
-                  size="sm"
-                  color="primary"
-                  variant="soft"
-                  icon="i-lucide-download"
+                  <UIcon name="i-lucide-file-text" class="size-3.5" />
+                  <span>Rincian</span>
+                </button>
+                <button
+                  type="button"
+                  class="ess-primary-btn justify-center py-2 text-xs"
                   @click="handleDownloadPdf(item.id)"
                 >
-                  PDF
-                </UButton>
+                  <UIcon name="i-lucide-download" class="size-3.5" />
+                  <span>PDF</span>
+                </button>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </article>
     </template>
 
-    <!-- 2FA Verification Modal (Step 1: Password -> Step 2: OTP WhatsApp/Email) -->
+    <!-- 2FA Verification Modal -->
     <div
       v-if="verifyModal.open"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      class="ess-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
       @click.self="verifyModal.open = false"
     >
-      <div class="w-full max-w-md rounded-2xl border border-default bg-default p-6 shadow-xl">
-        <div class="flex items-start justify-between gap-3">
+      <div class="ess-modal-panel relative w-full max-w-md">
+        <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
           <div>
             <div class="flex items-center gap-2">
-              <h3 class="text-lg font-semibold text-highlighted">Verifikasi Keamanan (2FA)</h3>
-              <UBadge color="primary" variant="subtle" size="xs">
-                Langkah {{ verifyModal.step }}/2
-              </UBadge>
+              <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
+                Verifikasi Keamanan
+              </h3>
+              <span class="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                {{ verifyModal.step }}/2
+              </span>
             </div>
-            <p class="mt-1 text-xs text-muted">
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {{
                 verifyModal.step === 1
-                  ? 'Masukkan password akun HRIS Anda untuk menerima kode OTP 6 digit via WhatsApp / Email.'
-                  : 'Masukkan kode OTP 6 digit yang telah dikirim untuk membuka slip gaji selama 10 menit.'
+                  ? 'Masukkan password akun HRIS Anda untuk menerima kode OTP 6 digit.'
+                  : 'Masukkan kode OTP 6 digit untuk membuka akses slip gaji selama 10 menit.'
               }}
             </p>
           </div>
-          <UButton color="neutral" variant="ghost" icon="i-lucide-x" @click="verifyModal.open = false" />
+          <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" @click="verifyModal.open = false" />
         </div>
 
-        <!-- Step 1: Password -->
-        <form v-if="verifyModal.step === 1" class="mt-5 space-y-4" @submit.prevent="submitVerify">
+        <form v-if="verifyModal.step === 1" class="mt-4 space-y-4" @submit.prevent="submitVerify">
           <div>
-            <label class="mb-1.5 block text-xs font-medium text-highlighted" for="payslip-password">
+            <label class="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200" for="payslip-password">
               Password Akun
             </label>
             <input
@@ -570,28 +609,25 @@ onBeforeUnmount(() => {
               type="password"
               autocomplete="current-password"
               placeholder="Masukkan password Anda"
-              class="w-full rounded-xl border border-default bg-default px-3.5 py-2.5 text-sm text-highlighted focus:border-primary focus:outline-none"
+              class="ess-input"
             />
           </div>
 
           <div class="flex justify-end gap-2">
-            <UButton color="neutral" variant="outline" type="button" @click="verifyModal.open = false">
-              Batal
-            </UButton>
-            <UButton color="primary" type="submit" :loading="verifyModal.submitting">
-              Lanjut &amp; Kirim OTP
-            </UButton>
+            <button type="button" class="ess-secondary-btn" @click="verifyModal.open = false">Batal</button>
+            <button type="submit" class="ess-primary-btn" :disabled="verifyModal.submitting">
+              {{ verifyModal.submitting ? 'Memproses...' : 'Lanjut & Kirim OTP' }}
+            </button>
           </div>
         </form>
 
-        <!-- Step 2: OTP -->
-        <form v-else class="mt-5 space-y-4" @submit.prevent="submitVerifyOtp">
-          <div class="flex items-center gap-2.5 rounded-xl border border-primary/25 bg-primary/10 px-3.5 py-2.5 text-xs">
+        <form v-else class="mt-4 space-y-4" @submit.prevent="submitVerifyOtp">
+          <div class="flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-900 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200">
             <UIcon
               :name="verifyModal.channel === 'whatsapp' ? 'i-lucide-message-circle' : 'i-lucide-mail'"
-              class="size-4 shrink-0 text-primary"
+              class="size-4 shrink-0"
             />
-            <span class="text-highlighted">
+            <span>
               OTP dikirim ke
               <strong>{{ verifyModal.channel === 'whatsapp' ? 'WhatsApp' : 'Email' }}</strong>
               ({{ verifyModal.maskedDestination }}) · Berlaku 5 menit.
@@ -599,7 +635,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div>
-            <label class="mb-1.5 block text-xs font-medium text-highlighted" for="payslip-otp">
+            <label class="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200" for="payslip-otp">
               Kode OTP (6 Digit)
             </label>
             <input
@@ -609,22 +645,20 @@ onBeforeUnmount(() => {
               inputmode="numeric"
               maxlength="6"
               autocomplete="one-time-code"
-              placeholder="Contoh: 123456"
-              class="w-full rounded-xl border border-default bg-default px-3.5 py-2.5 text-center font-mono text-lg tracking-[0.35em] text-highlighted focus:border-primary focus:outline-none"
+              placeholder="123456"
+              class="ess-input text-center font-mono text-lg tracking-[0.35em]"
             />
           </div>
 
           <div class="flex items-center justify-between gap-2">
-            <UButton color="neutral" variant="ghost" size="sm" type="button" @click="backToPasswordStep">
-              Kembali
-            </UButton>
+            <button type="button" class="text-xs font-semibold text-slate-500 hover:text-slate-900" @click="backToPasswordStep">
+              ← Kembali
+            </button>
             <div class="flex gap-2">
-              <UButton color="neutral" variant="outline" type="button" @click="verifyModal.open = false">
-                Batal
-              </UButton>
-              <UButton color="primary" type="submit" :loading="verifyModal.submitting">
-                Verifikasi &amp; Buka
-              </UButton>
+              <button type="button" class="ess-secondary-btn" @click="verifyModal.open = false">Batal</button>
+              <button type="submit" class="ess-primary-btn" :disabled="verifyModal.submitting">
+                {{ verifyModal.submitting ? 'Memverifikasi...' : 'Verifikasi & Buka' }}
+              </button>
             </div>
           </div>
         </form>
@@ -634,141 +668,140 @@ onBeforeUnmount(() => {
     <!-- Payslip Detail Modal -->
     <div
       v-if="detailModal.open"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sm:p-6 backdrop-blur-xs"
+      class="ess-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
       @click.self="detailModal.open = false"
     >
-      <div class="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl border border-default bg-default p-6 sm:p-8 shadow-xl">
-        <div class="flex flex-wrap items-start justify-between gap-4 border-b border-default pb-5">
+      <div class="ess-modal-panel relative max-h-[90vh] w-full max-w-4xl overflow-y-auto">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
           <div>
-            <h3 class="text-xl font-semibold text-highlighted">
+            <h3 class="text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
               Rincian Slip Gaji {{ detailModal.data?.period_label || '' }}
             </h3>
-            <p v-if="detailModal.data" class="mt-1 text-sm text-muted">
+            <p v-if="detailModal.data" class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Periode {{ formatDate(detailModal.data.periode_start) }} – {{ formatDate(detailModal.data.periode_end) }}
             </p>
           </div>
-          <div class="flex items-center gap-2.5">
-            <UButton
+          <div class="flex items-center gap-2">
+            <button
               v-if="detailModal.data"
-              size="sm"
-              color="primary"
-              icon="i-lucide-download"
-              :loading="detailModal.downloading"
+              type="button"
+              class="ess-primary-btn py-1.5 text-xs"
+              :disabled="detailModal.downloading"
               @click="handleDownloadPdf(detailModal.data.id)"
             >
-              Unduh PDF Terenkripsi
-            </UButton>
-            <UButton color="neutral" variant="ghost" icon="i-lucide-x" @click="detailModal.open = false" />
+              <UIcon name="i-lucide-download" class="size-3.5" />
+              <span>{{ detailModal.downloading ? 'Mengunduh...' : 'Unduh PDF' }}</span>
+            </button>
+            <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" @click="detailModal.open = false" />
           </div>
         </div>
 
-        <div v-if="detailModal.loading" class="py-16 text-center">
-          <UIcon name="i-lucide-loader-circle" class="mx-auto size-7 animate-spin text-primary" />
-          <p class="mt-3 text-sm text-muted">Memuat rincian slip gaji...</p>
+        <div v-if="detailModal.loading" class="py-14 text-center">
+          <UIcon name="i-lucide-loader-circle" class="mx-auto size-7 animate-spin text-blue-600" />
+          <p class="mt-3 text-sm text-slate-500">Memuat rincian slip gaji...</p>
         </div>
 
-        <div v-else-if="detailModal.data" class="mt-6 space-y-6">
-          <div class="grid gap-4 sm:grid-cols-3">
-            <div class="rounded-xl border border-default bg-elevated/40 p-4 sm:p-5">
-              <div class="text-xs font-medium text-muted">Total Pendapatan</div>
-              <div class="mt-1.5 text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+        <div v-else-if="detailModal.data" class="mt-5 space-y-5">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/30">
+              <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Pendapatan</div>
+              <div class="mt-1 text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                 {{ formatCurrency(detailModal.data.totals.total_pendapatan) }}
               </div>
             </div>
-            <div class="rounded-xl border border-default bg-elevated/40 p-4 sm:p-5">
-              <div class="text-xs font-medium text-muted">Total Potongan</div>
-              <div class="mt-1.5 text-xl font-bold tabular-nums text-rose-600 dark:text-rose-400">
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/30">
+              <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Potongan</div>
+              <div class="mt-1 text-lg font-bold tabular-nums text-rose-600 dark:text-rose-400">
                 {{ formatCurrency(detailModal.data.totals.total_potongan) }}
               </div>
             </div>
-            <div class="rounded-xl border border-primary/30 bg-primary/10 p-4 sm:p-5">
-              <div class="text-xs font-medium text-primary">Take Home Pay</div>
-              <div class="mt-1.5 text-2xl font-bold tabular-nums text-highlighted">
+            <div class="rounded-xl border border-blue-200 bg-blue-50/70 p-4 dark:border-blue-500/30 dark:bg-blue-500/10">
+              <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">Take Home Pay</div>
+              <div class="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
                 {{ formatCurrency(detailModal.data.totals.total_dibayarkan) }}
               </div>
             </div>
           </div>
 
-          <div class="grid gap-5 lg:grid-cols-2">
-            <div class="rounded-xl border border-default bg-default p-5">
-              <h4 class="mb-3 text-sm font-semibold text-highlighted">Komponen Pendapatan</h4>
-              <div v-if="detailModal.data.earnings?.length" class="divide-y divide-default text-sm">
+          <div class="grid gap-4 lg:grid-cols-2">
+            <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+              <h4 class="mb-3 text-sm font-bold text-slate-900 dark:text-slate-100">Komponen Pendapatan</h4>
+              <div v-if="detailModal.data.earnings?.length" class="divide-y divide-slate-100 text-sm dark:divide-slate-800">
                 <div
                   v-for="(item, idx) in detailModal.data.earnings"
                   :key="idx"
-                  class="flex items-center justify-between gap-6 py-2.5 first:pt-1 last:pb-1"
+                  class="flex items-center justify-between gap-4 py-2"
                 >
-                  <span class="text-muted leading-relaxed">{{ item.name }}</span>
-                  <span class="shrink-0 whitespace-nowrap font-semibold tabular-nums text-highlighted">
+                  <span class="text-slate-600 dark:text-slate-300">{{ item.name }}</span>
+                  <span class="shrink-0 whitespace-nowrap font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                     {{ formatCurrency(item.amount) }}
                   </span>
                 </div>
               </div>
-              <p v-else class="py-2 text-xs text-muted">Tidak ada rincian pendapatan.</p>
+              <p v-else class="py-2 text-xs text-slate-500">Tidak ada rincian pendapatan.</p>
             </div>
 
-            <div class="rounded-xl border border-default bg-default p-5">
-              <h4 class="mb-3 text-sm font-semibold text-highlighted">Komponen Potongan</h4>
-              <div v-if="detailModal.data.deductions?.length" class="divide-y divide-default text-sm">
+            <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+              <h4 class="mb-3 text-sm font-bold text-slate-900 dark:text-slate-100">Komponen Potongan</h4>
+              <div v-if="detailModal.data.deductions?.length" class="divide-y divide-slate-100 text-sm dark:divide-slate-800">
                 <div
                   v-for="(item, idx) in detailModal.data.deductions"
                   :key="idx"
-                  class="flex items-center justify-between gap-6 py-2.5 first:pt-1 last:pb-1"
+                  class="flex items-center justify-between gap-4 py-2"
                 >
-                  <span class="text-muted leading-relaxed">{{ item.name }}</span>
+                  <span class="text-slate-600 dark:text-slate-300">{{ item.name }}</span>
                   <span class="shrink-0 whitespace-nowrap font-semibold tabular-nums text-rose-600 dark:text-rose-400">
                     {{ formatCurrency(item.amount) }}
                   </span>
                 </div>
               </div>
-              <p v-else class="py-2 text-xs text-muted">Tidak ada potongan pada periode ini.</p>
+              <p v-else class="py-2 text-xs text-slate-500">Tidak ada potongan pada periode ini.</p>
             </div>
           </div>
 
-          <div class="rounded-xl border border-default bg-elevated/30 p-5">
-            <h4 class="text-sm font-semibold text-highlighted">Ringkasan Kehadiran Periode Ini</h4>
-            <div class="mt-3.5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              <div class="rounded-lg border border-default bg-default px-3.5 py-2.5">
-                <div class="text-xs text-muted">Hari Kerja</div>
-                <div class="mt-1 text-base font-bold text-highlighted">{{ detailModal.data.attendance.hari_kerja }}</div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/30">
+            <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100">Ringkasan Kehadiran</h4>
+            <div class="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+              <div class="rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
+                <div class="text-xs text-slate-500 dark:text-slate-400">Hari Kerja</div>
+                <div class="mt-0.5 text-base font-bold text-slate-900 dark:text-slate-100">{{ detailModal.data.attendance.hari_kerja }}</div>
               </div>
-              <div class="rounded-lg border border-default bg-default px-3.5 py-2.5">
-                <div class="text-xs text-muted">Hadir</div>
-                <div class="mt-1 text-base font-bold text-emerald-600 dark:text-emerald-400">{{ detailModal.data.attendance.hadir }}</div>
+              <div class="rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
+                <div class="text-xs text-slate-500 dark:text-slate-400">Hadir</div>
+                <div class="mt-0.5 text-base font-bold text-emerald-600 dark:text-emerald-400">{{ detailModal.data.attendance.hadir }}</div>
               </div>
-              <div class="rounded-lg border border-default bg-default px-3.5 py-2.5">
-                <div class="text-xs text-muted">Cuti</div>
-                <div class="mt-1 text-base font-bold text-highlighted">{{ detailModal.data.attendance.cuti_tahunan }}</div>
+              <div class="rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
+                <div class="text-xs text-slate-500 dark:text-slate-400">Cuti</div>
+                <div class="mt-0.5 text-base font-bold text-slate-900 dark:text-slate-100">{{ detailModal.data.attendance.cuti_tahunan }}</div>
               </div>
-              <div class="rounded-lg border border-default bg-default px-3.5 py-2.5">
-                <div class="text-xs text-muted">Izin</div>
-                <div class="mt-1 text-base font-bold text-highlighted">{{ detailModal.data.attendance.izin }}</div>
+              <div class="rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
+                <div class="text-xs text-slate-500 dark:text-slate-400">Izin</div>
+                <div class="mt-0.5 text-base font-bold text-slate-900 dark:text-slate-100">{{ detailModal.data.attendance.izin }}</div>
               </div>
-              <div class="rounded-lg border border-default bg-default px-3.5 py-2.5">
-                <div class="text-xs text-muted">Sakit</div>
-                <div class="mt-1 text-base font-bold text-highlighted">
+              <div class="rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
+                <div class="text-xs text-slate-500 dark:text-slate-400">Sakit</div>
+                <div class="mt-0.5 text-base font-bold text-slate-900 dark:text-slate-100">
                   {{ detailModal.data.attendance.sakit_surat + detailModal.data.attendance.sakit_tanpa_surat }}
                 </div>
               </div>
-              <div class="rounded-lg border border-default bg-default px-3.5 py-2.5">
-                <div class="text-xs text-muted">Alpha</div>
-                <div class="mt-1 text-base font-bold text-rose-600 dark:text-rose-400">{{ detailModal.data.attendance.tanpa_keterangan }}</div>
+              <div class="rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
+                <div class="text-xs text-slate-500 dark:text-slate-400">Alpha</div>
+                <div class="mt-0.5 text-base font-bold text-rose-600 dark:text-rose-400">{{ detailModal.data.attendance.tanpa_keterangan }}</div>
               </div>
             </div>
           </div>
 
-          <!-- Ask HR / Correction Request -->
-          <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
-            <h4 class="text-sm font-semibold text-highlighted">Tanya / Ajukan Pengecekan ke HR</h4>
-            <p class="mt-1 text-xs text-muted">
-              Menemukan selisih lembur, potongan, atau komponen lain? Kirim pertanyaan langsung ke HR untuk periode ini.
+          <!-- Ask HR -->
+          <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+            <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100">Tanya / Ajukan Pengecekan ke HR</h4>
+            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Menemukan selisih lembur, potongan, atau komponen lain? Kirim pertanyaan langsung ke HR.
             </p>
 
-            <form class="mt-4 space-y-3.5" @submit.prevent="submitInquiry">
-              <select
-                v-model="inquiryForm.category"
-                class="w-full rounded-lg border border-default bg-default px-3.5 py-2.5 text-sm text-highlighted"
-              >
+            <form class="mt-3 space-y-3" @submit.prevent="submitInquiry">
+              <select v-model="inquiryForm.category" class="ess-input">
                 <option v-for="cat in inquiryCategories" :key="cat.value" :value="cat.value">
                   {{ cat.label }}
                 </option>
@@ -778,31 +811,31 @@ onBeforeUnmount(() => {
                 v-model="inquiryForm.message"
                 rows="3"
                 placeholder="Jelaskan detail pertanyaan atau komponen yang perlu dicek HR..."
-                class="w-full rounded-lg border border-default bg-default px-3.5 py-2.5 text-sm text-highlighted"
+                class="ess-input"
               />
 
               <div class="flex justify-end">
-                <UButton size="sm" color="primary" type="submit" :loading="inquiryForm.submitting">
-                  Kirim ke HR
-                </UButton>
+                <button type="submit" class="ess-primary-btn py-2 text-xs" :disabled="inquiryForm.submitting">
+                  {{ inquiryForm.submitting ? 'Mengirim...' : 'Kirim ke HR' }}
+                </button>
               </div>
             </form>
 
-            <div v-if="detailModal.data.inquiries?.length" class="mt-4 space-y-2 border-t border-default pt-3">
-              <div class="text-xs font-semibold text-muted">Riwayat Pertanyaan Anda</div>
+            <div v-if="detailModal.data.inquiries?.length" class="mt-4 space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              <div class="text-xs font-semibold text-slate-500 dark:text-slate-400">Riwayat Pertanyaan Anda</div>
               <div
                 v-for="inq in detailModal.data.inquiries"
                 :key="inq.id"
-                class="rounded-lg border border-default bg-elevated/30 p-3 text-xs"
+                class="rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/30"
               >
                 <div class="flex items-center justify-between gap-2">
-                  <UBadge color="info" variant="subtle" size="xs">{{ inq.category }}</UBadge>
-                  <UBadge :color="inq.status === 'resolved' ? 'success' : 'warning'" variant="subtle" size="xs">
+                  <UBadge color="info" variant="soft" size="xs">{{ inq.category }}</UBadge>
+                  <UBadge :color="inq.status === 'resolved' ? 'success' : 'warning'" variant="soft" size="xs">
                     {{ inq.status }}
                   </UBadge>
                 </div>
-                <p class="mt-1.5 text-highlighted">{{ inq.message }}</p>
-                <p v-if="inq.hr_response" class="mt-1.5 rounded bg-default p-2 text-muted">
+                <p class="mt-1.5 text-slate-800 dark:text-slate-200">{{ inq.message }}</p>
+                <p v-if="inq.hr_response" class="mt-1.5 rounded-lg bg-white p-2 text-slate-600 dark:bg-slate-900 dark:text-slate-300">
                   <strong>Balasan HR:</strong> {{ inq.hr_response }}
                 </p>
               </div>

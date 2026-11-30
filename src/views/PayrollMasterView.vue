@@ -163,33 +163,54 @@ onMounted(() => Promise.all([load(), loadComponents()]))
 </script>
 
 <template>
-  <section class="recruitment-page space-y-6 p-4 sm:p-6 lg:p-8">
-    <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+  <section class="ess-page space-y-5">
+    <header class="ess-header">
       <div>
-        <h2 class="text-2xl font-semibold text-highlighted">Master Payroll</h2>
-        <p class="mt-1 text-sm text-muted">Sumber resmi komponen tetap payroll dari HRIS.</p>
+        <h2 class="ess-title">Master Payroll</h2>
+        <p class="ess-subtitle">Sumber resmi komponen tetap payroll karyawan dari HRIS.</p>
       </div>
-      <UButton to="/payroll" label="Kembali ke Payroll" color="neutral" variant="outline" />
-    </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <RouterLink to="/payroll" class="ess-secondary-btn">
+          <UIcon name="i-lucide-arrow-left" class="size-4 text-muted" />
+          <span>Dashboard Payroll</span>
+        </RouterLink>
+        <RouterLink to="/payroll/process" class="ess-primary-btn">
+          <UIcon name="i-lucide-calculator" class="size-4" />
+          <span>Proses Payroll</span>
+        </RouterLink>
+      </div>
+    </header>
 
     <AlertToastBridge :message="message" :error="errorMessage" />
 
-    <div v-if="data" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <UCard
-        v-for="item in [
-          ['Total Karyawan', data.summary.total_employees],
-          ['Master Lengkap', data.summary.ready],
-          ['Belum Lengkap', data.summary.incomplete],
-          ['BPJS Aktif', data.summary.bpjs_active],
-        ]"
-        :key="item[0]"
-      >
-        <p class="text-sm text-muted">{{ item[0] }}</p>
-        <p class="mt-2 text-3xl font-semibold text-highlighted">{{ item[1] }}</p>
-      </UCard>
+    <div v-if="data" class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div class="ess-card p-4 sm:p-5">
+        <p class="text-xs font-semibold uppercase tracking-wide text-muted">Total Karyawan</p>
+        <p class="mt-2 text-2xl font-bold tabular-nums text-highlighted">
+          {{ data.summary.total_employees }}
+        </p>
+      </div>
+      <div class="ess-card p-4 sm:p-5">
+        <p class="text-xs font-semibold uppercase tracking-wide text-muted">Master Lengkap</p>
+        <p class="mt-2 text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+          {{ data.summary.ready }}
+        </p>
+      </div>
+      <div class="ess-card p-4 sm:p-5">
+        <p class="text-xs font-semibold uppercase tracking-wide text-muted">Belum Lengkap</p>
+        <p class="mt-2 text-2xl font-bold tabular-nums text-amber-700 dark:text-amber-400">
+          {{ data.summary.incomplete }}
+        </p>
+      </div>
+      <div class="ess-card p-4 sm:p-5">
+        <p class="text-xs font-semibold uppercase tracking-wide text-muted">BPJS Aktif</p>
+        <p class="mt-2 text-2xl font-bold tabular-nums text-blue-700 dark:text-blue-400">
+          {{ data.summary.bpjs_active }}
+        </p>
+      </div>
     </div>
 
-    <UCard title="Master Payroll Karyawan">
+    <UCard title="Master Payroll Karyawan" class="ess-card">
       <div class="mb-5 flex flex-col gap-3 sm:flex-row">
         <input
           v-model="filters.q"

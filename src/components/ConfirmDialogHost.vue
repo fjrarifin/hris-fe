@@ -59,11 +59,9 @@ watch(
           >
             <template v-if="confirmDialog.variant === 'structured'">
               <header
-                class="flex min-h-[74px] items-center justify-between gap-4 border-b border-slate-200 bg-white px-[30px] py-5"
+                class="flex min-h-[64px] items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4"
               >
-                <h2
-                  class="text-[18px] font-bold uppercase leading-6 tracking-normal text-slate-900"
-                >
+                <h2 class="text-base font-bold leading-6 text-slate-900">
                   {{ confirmDialog.title }}
                 </h2>
                 <button
@@ -75,17 +73,17 @@ watch(
                   <UIcon name="i-lucide-x" class="size-5" />
                 </button>
               </header>
-              <div class="space-y-5 bg-white px-[30px] py-[30px]">
-                <p class="text-[14px] leading-[20px] text-slate-600">{{ confirmDialog.message }}</p>
+              <div class="space-y-4 bg-white px-6 py-5">
+                <p class="text-sm leading-relaxed text-slate-600">{{ confirmDialog.message }}</p>
                 <div
                   v-if="confirmDialog.warningMessage"
-                  class="rounded-[10px] border border-[#f5c76e] bg-[#fff8ea] px-[15px] py-[15px] text-[#844019]"
+                  class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900"
                 >
                   <div>
-                    <p class="text-[14px] font-bold uppercase leading-5">
-                      {{ confirmDialog.warningTitle || 'Penting' }}:
+                    <p class="text-xs font-bold uppercase tracking-wide">
+                      {{ confirmDialog.warningTitle || 'Penting' }}
                     </p>
-                    <p class="mt-1 text-[14px] font-normal leading-[20px]">
+                    <p class="mt-1 text-sm leading-relaxed">
                       {{ confirmDialog.warningMessage }}
                     </p>
                   </div>
@@ -93,32 +91,32 @@ watch(
 
                 <div v-if="confirmDialog.checkboxLabel">
                   <label
-                    class="flex items-start gap-2.5 cursor-pointer text-[13px] select-none p-2.5 bg-slate-50 rounded-lg border border-slate-200"
+                    class="flex cursor-pointer select-none items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"
                   >
                     <input
                       v-model="checkboxChecked"
                       type="checkbox"
-                      class="mt-0.5 rounded border-slate-300 text-emerald-500 focus:ring-emerald-400"
+                      class="mt-0.5 rounded border-slate-300 text-blue-700 focus:ring-blue-600"
                     />
-                    <span class="text-slate-600 leading-relaxed">
+                    <span class="leading-relaxed text-slate-600">
                       {{ confirmDialog.checkboxLabel }}
                     </span>
                   </label>
                 </div>
               </div>
               <footer
-                class="flex min-h-[76px] items-center justify-end gap-3 border-t border-slate-200 bg-white px-[30px] py-4"
+                class="flex items-center justify-end gap-2.5 border-t border-slate-200 bg-white px-6 py-4"
               >
                 <button
                   type="button"
-                  class="rounded-md px-4 py-2 text-[14px] font-medium text-slate-700 transition hover:bg-slate-100"
+                  class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
                   @click="cancelAction"
                 >
                   {{ confirmDialog.cancelLabel }}
                 </button>
                 <button
                   type="button"
-                  class="inline-flex min-h-9 items-center gap-2 rounded-md bg-[#3ee59a] px-4 py-2 text-[14px] font-semibold text-white shadow-sm transition hover:bg-[#31d58c] disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#1d4ed8] px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-[#1e40af] disabled:cursor-not-allowed disabled:opacity-50"
                   :disabled="!!confirmDialog.checkboxLabel && !checkboxChecked"
                   @click="confirmAction"
                 >

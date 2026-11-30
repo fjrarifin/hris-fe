@@ -569,290 +569,370 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="recruitment-page space-y-6 p-4 sm:p-6 lg:p-8">
-    <div>
-      <h2 class="text-2xl font-semibold text-highlighted">Manajemen Lowongan Kerja</h2>
-      <p class="mt-1 text-sm text-muted">Buat dan kelola informasi lowongan pekerjaan internal.</p>
-    </div>
+  <section class="ess-page space-y-5">
+    <header class="ess-header !mb-0">
+      <div>
+        <h1 class="ess-title">Manajemen Lowongan Kerja</h1>
+        <p class="ess-subtitle">
+          Buat, kelola, dan bagikan tautan lowongan pekerjaan yang terbuka di sistem.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <RouterLink :to="{ name: 'hr-recruitment-dashboard' }" class="ess-secondary-btn">
+          <UIcon name="i-lucide-chart-no-axes-combined" class="size-4" />
+          <span>Dashboard</span>
+        </RouterLink>
+        <button type="button" class="ess-primary-btn" @click="openCreate">
+          <UIcon name="i-lucide-plus" class="size-4" />
+          <span>Tambah Lowongan</span>
+        </button>
+      </div>
+    </header>
 
     <AlertToastBridge :message="message" :error="errorMessage" />
 
+    <!-- KPI Strip -->
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div class="ess-card p-4">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Lowongan</p>
+        <p class="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
+          {{ statusCounts.all }}
+        </p>
+      </div>
+      <div class="ess-card p-4">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Sedang Dibuka</p>
+        <p class="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+          {{ statusCounts.open }}
+        </p>
+      </div>
+      <div class="ess-card p-4">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Ditutup</p>
+        <p class="mt-1 text-2xl font-bold text-slate-700 dark:text-slate-300">
+          {{ statusCounts.closed }}
+        </p>
+      </div>
+      <div class="ess-card p-4">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Draft</p>
+        <p class="mt-1 text-2xl font-bold text-amber-600 dark:text-amber-400">
+          {{ statusCounts.draft }}
+        </p>
+      </div>
+    </div>
+
     <!-- Skeleton loader saat pertama kali loading -->
     <template v-if="isLoading">
-      <!-- Skeleton Lowongan Terfavorit -->
-      <div class="rounded-xl border border-default p-5 bg-default space-y-4 animate-pulse">
-        <div class="h-6 bg-muted/40 w-1/4 rounded"></div>
-        <div class="h-4 bg-muted/30 w-1/2 rounded"></div>
-        <div class="space-y-4 pt-2">
-          <div v-for="i in 3" :key="i" class="grid grid-cols-[30px_1fr_100px] items-center gap-4">
-            <div class="h-6 w-6 rounded-full bg-muted/30"></div>
-            <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-              <div class="space-y-2">
-                <div class="h-4 bg-muted/30 rounded"></div>
-                <div class="h-3 bg-muted/20 w-2/3 rounded"></div>
-              </div>
-              <div class="h-6 rounded bg-muted/20"></div>
-            </div>
-            <div class="h-5 rounded bg-muted/30 w-12 ml-auto"></div>
-          </div>
+      <div class="ess-card space-y-3 p-5 animate-pulse">
+        <div class="h-5 w-48 rounded bg-slate-200 dark:bg-slate-800" />
+        <div class="h-3.5 w-72 rounded bg-slate-100 dark:bg-slate-800/60" />
+        <div class="space-y-3 pt-2">
+          <div v-for="i in 3" :key="i" class="h-9 rounded-lg bg-slate-100 dark:bg-slate-800/50" />
         </div>
       </div>
-
-      <!-- Skeleton Daftar Lowongan -->
-      <div class="rounded-xl border border-default p-5 bg-default space-y-4 animate-pulse">
-        <div class="flex items-center justify-between">
-          <div class="space-y-2 w-1/3">
-            <div class="h-6 bg-muted/40 rounded"></div>
-            <div class="h-4 bg-muted/30 rounded w-5/6"></div>
-          </div>
-          <div class="h-10 bg-muted/30 w-48 rounded"></div>
-        </div>
-        <div class="overflow-x-auto border border-default rounded-xl pt-1">
-          <table class="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr class="border-b border-default bg-muted/10 text-muted font-semibold text-xs">
-                <th class="py-3 px-4">Lowongan</th>
-                <th class="py-3 px-4">Unit</th>
-                <th class="py-3 px-4">Status</th>
-                <th class="py-3 px-4">Kandidat</th>
-                <th class="py-3 px-4">Dibuat</th>
-                <th class="py-3 px-4 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-default">
-              <tr v-for="i in 5" :key="i">
-                <td class="py-3.5 px-4">
-                  <div class="h-4 bg-muted/30 rounded w-36"></div>
-                </td>
-                <td class="py-3.5 px-4">
-                  <div class="h-4 bg-muted/20 rounded w-48"></div>
-                </td>
-                <td class="py-3.5 px-4">
-                  <div class="h-5 bg-muted/30 rounded-full w-14"></div>
-                </td>
-                <td class="py-3.5 px-4">
-                  <div class="h-4 bg-muted/20 rounded w-20"></div>
-                </td>
-                <td class="py-3.5 px-4">
-                  <div class="h-4 bg-muted/20 rounded w-24"></div>
-                </td>
-                <td class="py-3.5 px-4 text-right">
-                  <div class="h-8 w-16 bg-muted/20 rounded ml-auto"></div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <div class="ess-card space-y-3 p-5 animate-pulse">
+        <div class="h-5 w-40 rounded bg-slate-200 dark:bg-slate-800" />
+        <div v-for="i in 5" :key="i" class="h-12 rounded-lg bg-slate-100 dark:bg-slate-800/50" />
       </div>
     </template>
 
     <template v-else>
-      <!-- Card Chart "Lowongan Paling Favorit" -->
-      <UCard v-if="favorites.length">
-        <template #header>
-          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h3 class="font-semibold text-highlighted">Lowongan Paling Favorit</h3>
-              <p class="mt-1 text-sm text-muted">
-                Diurutkan berdasarkan jumlah kandidat yang melamar pada periode berjalan.
-              </p>
-            </div>
-            <!-- Legenda -->
-            <div class="flex items-center gap-4 text-[11px]">
-              <div class="flex items-center gap-1.5 text-muted">
-                <span class="inline-block w-2.5 h-2.5 rounded bg-blue-600"></span>
-                <span>Jumlah pelamar</span>
-              </div>
-              <div class="flex items-center gap-1.5 text-muted">
-                <span class="inline-block w-2.5 h-2.5 rounded bg-success"></span>
-                <span>% lolos ke tahap wawancara HR</span>
-              </div>
-            </div>
+      <!-- Lowongan Paling Favorit -->
+      <article v-if="favorites.length" class="ess-card p-5">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
+              Lowongan Paling Favorit
+            </h2>
+            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Diurutkan berdasarkan jumlah kandidat yang melamar pada periode berjalan.
+            </p>
           </div>
-        </template>
+          <div class="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="size-2.5 rounded-sm bg-blue-600" />
+              Jumlah pelamar
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="size-2.5 rounded-sm bg-emerald-600" />
+              % lolos ke wawancara HR
+            </span>
+          </div>
+        </div>
 
-        <div class="space-y-5">
-          <div v-for="(fav, index) in favorites" :key="fav.id"
-            class="grid grid-cols-[auto_1fr_100px] items-center gap-4">
-            <!-- Ranking Badge (lingkaran solid sesuai warna mockup) -->
-            <div
-              class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white shadow-sm"
-              :class="[
+        <div class="mt-4 space-y-3">
+          <div
+            v-for="(fav, index) in favorites"
+            :key="fav.id"
+            class="grid grid-cols-[28px_1fr_76px] items-center gap-3 sm:grid-cols-[28px_200px_1fr_84px]"
+          >
+            <span
+              class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+              :class="
                 index === 0
-                  ? 'bg-orange-500'
-                  : index === 1
-                    ? 'bg-slate-400'
-                    : index === 2
-                      ? 'bg-amber-600'
-                      : 'bg-slate-200 text-slate-500 shadow-none',
-              ]">
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+              "
+            >
               {{ index + 1 }}
+            </span>
+
+            <div class="min-w-0">
+              <p class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {{ fav.title }}
+              </p>
+              <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ fav.department }}</p>
             </div>
 
-            <!-- Lowongan info & bar horizontal -->
-            <div class="grid grid-cols-[160px_1fr] items-center gap-4 min-w-0">
-              <div class="flex flex-col min-w-0">
-                <span class="font-bold text-highlighted text-sm truncate">{{ fav.title }}</span>
-                <span class="text-xs text-muted truncate">{{ fav.department }}</span>
-              </div>
-              <!-- Progress Bar dengan gradient biru dan opacity melandai sesuai ranking -->
-              <div class="relative h-6 rounded-lg bg-slate-50 overflow-hidden w-full">
+            <div class="col-span-3 sm:col-span-1">
+              <div class="relative h-6 w-full overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
                 <div
-                  class="absolute inset-y-0 left-0 transition-all duration-500 rounded-lg flex items-center justify-end pr-3 animate-pulse"
-                  :class="[
-                    index === 0
-                      ? 'bg-blue-600'
-                      : index === 1
-                        ? 'bg-blue-500/80'
-                        : index === 2
-                          ? 'bg-blue-400/70'
-                          : index === 3
-                            ? 'bg-blue-300/60'
-                            : 'bg-blue-200/50',
-                  ]" :style="{
-                    width: `${favorites[0]?.total_applied ? (fav.total_applied / favorites[0].total_applied) * 100 : 0}%`,
-                  }">
-                  <span class="text-[10px] font-bold text-white">
-                    {{ fav.total_applied }}
-                  </span>
+                  class="flex h-full items-center justify-end rounded-lg bg-blue-600 pr-2.5 transition-all duration-300"
+                  :style="{
+                    width: `${Math.max(12, favorites[0]?.total_applied ? (fav.total_applied / favorites[0].total_applied) * 100 : 0)}%`,
+                  }"
+                >
+                  <span class="text-xs font-semibold text-white">{{ fav.total_applied }}</span>
                 </div>
               </div>
             </div>
 
-            <!-- Persentase Lolos (mockup style) -->
             <div class="text-right">
-              <span class="text-base font-black block leading-none" :class="[
-                fav.percentage >= 60
-                  ? 'text-success'
-                  : fav.percentage >= 30
-                    ? 'text-warning'
-                    : 'text-danger',
-              ]">
+              <span
+                class="block text-sm font-bold leading-none"
+                :class="
+                  fav.percentage >= 60
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : fav.percentage >= 30
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                "
+              >
                 {{ fav.percentage }}%
               </span>
-              <span class="text-[9px] font-bold text-muted uppercase tracking-wider block mt-0.5">LOLOS</span>
+              <span class="mt-0.5 block text-xs text-slate-400">lolos</span>
             </div>
           </div>
         </div>
-      </UCard>
+      </article>
 
       <!-- Daftar Lowongan -->
-      <UCard>
-        <template #header>
-          <div class="flex flex-col gap-3">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h3 class="font-semibold text-highlighted">Daftar Lowongan</h3>
-                <p class="mt-1 text-sm text-muted">
-                  Daftar seluruh lowongan pekerjaan yang terdaftar di sistem.
-                </p>
-              </div>
-              <div class="flex items-center gap-2 w-full sm:w-auto">
-                <!-- Input Search -->
-                <div
-                  class="flex h-10 items-center gap-2 bg-default border border-default rounded-lg px-3 py-2 w-full sm:w-72">
-                  <UIcon name="i-lucide-search" class="size-4 text-muted shrink-0" />
-                  <input v-model="search" type="search" placeholder="Cari lowongan, unit, atau atasan..."
-                    class="w-full bg-transparent border-0 text-xs outline-none text-highlighted" />
-                </div>
-
-                <!-- Tombol Tambah Lowongan -->
-                <UButton type="button" label="+ Tambah Lowongan" icon="i-lucide-plus"
-                  class="shrink-0 justify-center h-10 px-4 font-semibold text-sm" @click="openCreate" />
-              </div>
+      <article class="ess-card overflow-hidden">
+        <div class="border-b border-slate-200 p-4 sm:px-5 dark:border-slate-800">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Daftar Lowongan</h2>
+              <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Seluruh lowongan pekerjaan yang terdaftar di sistem.
+              </p>
             </div>
-
-            <!-- Tab Filter Simple (Underline / Line Tab Style) -->
-            <div class="flex items-center gap-6 border-b border-default text-xs pt-1 overflow-x-auto">
-              <button type="button" :class="[
-                'pb-2.5 transition cursor-pointer font-medium whitespace-nowrap flex items-center gap-1.5 border-b-2',
-                statusFilter === 'all'
-                  ? 'border-primary text-highlighted font-semibold'
-                  : 'border-transparent text-muted hover:text-highlighted'
-              ]" @click="statusFilter = 'all'">
-                <span>Semua</span>
-                <span class="text-[10px] text-muted font-normal">({{ statusCounts.all }})</span>
-              </button>
-
-              <button type="button" :class="[
-                'pb-2.5 transition cursor-pointer font-medium whitespace-nowrap flex items-center gap-1.5 border-b-2',
-                statusFilter === 'open'
-                  ? 'border-primary text-highlighted font-semibold'
-                  : 'border-transparent text-muted hover:text-highlighted'
-              ]" @click="statusFilter = 'open'">
-                <span>Open</span>
-                <span class="text-[10px] text-muted font-normal">({{ statusCounts.open }})</span>
-              </button>
-
-              <button type="button" :class="[
-                'pb-2.5 transition cursor-pointer font-medium whitespace-nowrap flex items-center gap-1.5 border-b-2',
-                statusFilter === 'closed'
-                  ? 'border-primary text-highlighted font-semibold'
-                  : 'border-transparent text-muted hover:text-highlighted'
-              ]" @click="statusFilter = 'closed'">
-                <span>Closed</span>
-                <span class="text-[10px] text-muted font-normal">({{ statusCounts.closed }})</span>
-              </button>
-
-              <button v-if="statusCounts.draft > 0 || statusFilter === 'draft'" type="button" :class="[
-                'pb-2.5 transition cursor-pointer font-medium whitespace-nowrap flex items-center gap-1.5 border-b-2',
-                statusFilter === 'draft'
-                  ? 'border-primary text-highlighted font-semibold'
-                  : 'border-transparent text-muted hover:text-highlighted'
-              ]" @click="statusFilter = 'draft'">
-                <span>Draft</span>
-                <span class="text-[10px] text-muted font-normal">({{ statusCounts.draft }})</span>
-              </button>
+            <div class="relative w-full sm:w-72">
+              <UIcon
+                name="i-lucide-search"
+                class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                v-model="search"
+                type="search"
+                placeholder="Cari lowongan, unit, atau atasan..."
+                class="ess-input pl-9"
+              />
             </div>
           </div>
-        </template>
 
-        <!-- Layout Table List sesuai desain -->
-        <div class="overflow-x-auto border border-default rounded-xl">
-          <table class="w-full text-left text-xs border-collapse">
+          <div class="mt-4 flex items-center gap-5 overflow-x-auto border-b border-slate-100 text-sm dark:border-slate-800">
+            <button
+              type="button"
+              class="flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-2.5 text-xs font-semibold transition"
+              :class="
+                statusFilter === 'all'
+                  ? 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300'
+                  : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+              "
+              @click="statusFilter = 'all'"
+            >
+              <span>Semua</span>
+              <span class="text-xs font-normal opacity-75">({{ statusCounts.all }})</span>
+            </button>
+
+            <button
+              type="button"
+              class="flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-2.5 text-xs font-semibold transition"
+              :class="
+                statusFilter === 'open'
+                  ? 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300'
+                  : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+              "
+              @click="statusFilter = 'open'"
+            >
+              <span>Open</span>
+              <span class="text-xs font-normal opacity-75">({{ statusCounts.open }})</span>
+            </button>
+
+            <button
+              type="button"
+              class="flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-2.5 text-xs font-semibold transition"
+              :class="
+                statusFilter === 'closed'
+                  ? 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300'
+                  : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+              "
+              @click="statusFilter = 'closed'"
+            >
+              <span>Closed</span>
+              <span class="text-xs font-normal opacity-75">({{ statusCounts.closed }})</span>
+            </button>
+
+            <button
+              v-if="statusCounts.draft > 0 || statusFilter === 'draft'"
+              type="button"
+              class="flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-2.5 text-xs font-semibold transition"
+              :class="
+                statusFilter === 'draft'
+                  ? 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300'
+                  : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+              "
+              @click="statusFilter = 'draft'"
+            >
+              <span>Draft</span>
+              <span class="text-xs font-normal opacity-75">({{ statusCounts.draft }})</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mobile Card List -->
+        <div class="divide-y divide-slate-100 lg:hidden dark:divide-slate-800">
+          <div v-for="record in filteredRecords" :key="`m-${record.id}`" class="space-y-2.5 p-4">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="font-semibold text-slate-900 dark:text-slate-100">{{ record.title }}</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                  {{ [record.division, record.department, record.unit].filter(Boolean).join(' / ') || '-' }}
+                </p>
+              </div>
+              <UBadge :color="getStatusColor(record.status)" variant="soft" class="shrink-0 capitalize">
+                {{ record.status === 'open' ? 'Open' : record.status === 'closed' ? 'Closed' : record.status }}
+              </UBadge>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span>{{ record.candidates_count ?? 0 }} kandidat</span>
+              <span>•</span>
+              <span>{{ formatDate(record.created_at) }}</span>
+              <span
+                v-if="record.hire_type === 'replacement'"
+                class="rounded bg-amber-50 px-1.5 py-0.5 font-medium text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+              >
+                Replacement
+              </span>
+              <span
+                v-else
+                class="rounded bg-blue-50 px-1.5 py-0.5 font-medium text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+              >
+                New Hire
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div v-if="canSharePublicVacancy(record)" class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  class="ess-secondary-btn py-1 text-xs"
+                  @click.stop="copyPublicVacancyLink(record)"
+                >
+                  <UIcon :name="copiedPublicLinkId === record.id ? 'i-lucide-check' : 'i-lucide-copy'" class="size-3.5" />
+                  <span>{{ copiedPublicLinkId === record.id ? 'Disalin' : 'Salin Link' }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="ess-secondary-btn px-2 py-1 text-xs"
+                  title="Buka halaman public"
+                  @click.stop="openPublicVacancy(record)"
+                >
+                  <UIcon name="i-lucide-external-link" class="size-3.5" />
+                </button>
+              </div>
+              <span v-else class="text-xs text-slate-400">Tidak tampil public</span>
+
+              <div class="flex items-center gap-1.5">
+                <button type="button" class="ess-secondary-btn px-2.5 py-1 text-xs" @click="openEdit(record)">
+                  Edit
+                </button>
+                <button
+                  v-if="!record.candidates_count"
+                  type="button"
+                  class="ess-secondary-btn px-2.5 py-1 text-xs text-rose-600"
+                  @click="deleteVacancy(record)"
+                >
+                  Hapus
+                </button>
+                <button
+                  v-else-if="record.status !== 'closed'"
+                  type="button"
+                  class="ess-secondary-btn px-2.5 py-1 text-xs text-amber-600"
+                  @click="closeVacancy(record)"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+          </div>
+          <p v-if="!filteredRecords.length" class="p-8 text-center text-sm text-slate-500">
+            Tidak ada lowongan ditemukan.
+          </p>
+        </div>
+
+        <!-- Desktop Table -->
+        <div class="hidden overflow-x-auto lg:block">
+          <table class="w-full text-left text-sm">
             <thead>
-              <tr class="border-b border-default bg-muted/10 text-muted font-bold text-xs">
-                <th class="py-3.5 px-4 font-semibold">Lowongan</th>
-                <th class="py-3.5 px-4 font-semibold">Unit</th>
-                <th class="py-3.5 px-4 font-semibold">Status</th>
-                <th class="py-3.5 px-4 font-semibold">Kandidat</th>
-                <th class="py-3.5 px-4 font-semibold">Dibuat</th>
-                <th class="py-3.5 px-4 font-semibold text-right">Aksi</th>
+              <tr class="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/30 dark:text-slate-400">
+                <th class="px-4 py-3">Lowongan</th>
+                <th class="px-4 py-3">Unit</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3">Kandidat</th>
+                <th class="px-4 py-3">Dibuat</th>
+                <th class="px-4 py-3 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-default">
-              <tr v-for="record in filteredRecords" :key="record.id" class="hover:bg-muted/5 transition-colors">
-                <!-- Lowongan -->
-                <td class="py-3.5 px-4 text-sm whitespace-nowrap">
-                  <p class="font-bold text-highlighted">{{ record.title }}</p>
-                  <div class="flex items-center gap-1.5 mt-0.5">
-                    <span v-if="record.hire_type === 'replacement'"
-                      class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400"
-                      :title="record.replaced_employee_name ? `Menggantikan: ${record.replaced_employee_name}` : 'Replacement'">
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+              <tr
+                v-for="record in filteredRecords"
+                :key="record.id"
+                class="transition hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+              >
+                <td class="px-4 py-3.5">
+                  <p class="font-semibold text-slate-900 dark:text-slate-100">{{ record.title }}</p>
+                  <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span
+                      v-if="record.hire_type === 'replacement'"
+                      class="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+                      :title="record.replaced_employee_name ? `Menggantikan: ${record.replaced_employee_name}` : 'Replacement'"
+                    >
                       <UIcon name="i-lucide-user-round-x" class="size-3" />
                       Replacement{{ record.replaced_employee_name ? `: ${record.replaced_employee_name}` : '' }}
                     </span>
-                    <span v-else
-                      class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                    <span
+                      v-else
+                      class="inline-flex items-center gap-1 rounded bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+                    >
                       <UIcon name="i-lucide-user-plus" class="size-3" />
                       New Hire
                     </span>
                   </div>
-                  <div class="mt-2 flex items-center gap-1.5 text-[11px]">
+                  <div class="mt-2 flex items-center gap-1.5 text-xs">
                     <template v-if="canSharePublicVacancy(record)">
                       <a
                         :href="publicVacancyUrl(record)"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="inline-flex min-w-0 max-w-[220px] items-center gap-1 rounded-md bg-primary/5 px-2 py-1 font-semibold text-primary hover:bg-primary/10 hover:underline"
+                        class="inline-flex max-w-[220px] items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 font-medium text-blue-700 hover:underline dark:bg-blue-500/15 dark:text-blue-300"
                         :title="publicVacancyUrl(record)"
                       >
-                        <UIcon name="i-lucide-link" class="size-3.5 shrink-0" />
+                        <UIcon name="i-lucide-link" class="size-3 shrink-0" />
                         <span class="truncate">/jobs/{{ record.slug }}</span>
                       </a>
                       <button
                         type="button"
-                        class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-default bg-default text-muted transition hover:bg-muted/10 hover:text-primary"
+                        class="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:border-blue-300 hover:text-blue-600 dark:border-slate-700 dark:text-slate-400"
                         :title="copiedPublicLinkId === record.id ? 'Link sudah disalin' : 'Salin link public'"
                         @click.stop="copyPublicVacancyLink(record)"
                       >
@@ -863,7 +943,7 @@ onMounted(() => {
                       </button>
                       <button
                         type="button"
-                        class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-default bg-default text-muted transition hover:bg-muted/10 hover:text-primary"
+                        class="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:border-blue-300 hover:text-blue-600 dark:border-slate-700 dark:text-slate-400"
                         title="Buka halaman public"
                         @click.stop="openPublicVacancy(record)"
                       >
@@ -872,93 +952,100 @@ onMounted(() => {
                     </template>
                     <span
                       v-else
-                      class="inline-flex items-center gap-1 rounded-md bg-muted/10 px-2 py-1 font-semibold text-muted"
+                      class="inline-flex items-center gap-1 text-slate-400"
                       title="Link public hanya aktif untuk lowongan berstatus Open"
                     >
-                      <UIcon name="i-lucide-lock" class="size-3.5" />
+                      <UIcon name="i-lucide-lock" class="size-3" />
                       Tidak tampil public
                     </span>
                   </div>
                 </td>
 
-                <!-- Unit -->
-                <td class="py-3.5 px-4 text-muted font-medium text-xs">
-                  <div class="max-w-[200px] lg:max-w-[280px] truncate"
-                    :title="[record.division, record.department, record.unit].filter(Boolean).join(' / ')">
+                <td class="px-4 py-3.5 text-xs text-slate-600 dark:text-slate-300">
+                  <div
+                    class="max-w-[240px] truncate"
+                    :title="[record.division, record.department, record.unit].filter(Boolean).join(' / ')"
+                  >
                     {{ [record.division, record.department, record.unit].filter(Boolean).join(' / ') || '-' }}
                   </div>
                 </td>
 
-
-                <!-- Status -->
-                <td class="py-3.5 px-4 whitespace-nowrap">
-                  <UBadge :color="getStatusColor(record.status)" variant="soft"
-                    class="capitalize text-xs font-semibold px-2.5 py-0.5 rounded-full">
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                  <UBadge :color="getStatusColor(record.status)" variant="soft" class="capitalize">
                     {{ record.status === 'open' ? 'Open' : record.status === 'closed' ? 'Closed' : record.status }}
                   </UBadge>
                 </td>
 
-                <!-- Kandidat -->
-                <td class="py-3.5 px-4 text-highlighted font-medium text-xs whitespace-nowrap">
+                <td class="px-4 py-3.5 font-medium text-slate-800 whitespace-nowrap dark:text-slate-200">
                   {{ record.candidates_count ?? 0 }} kandidat
                 </td>
 
-                <!-- Dibuat -->
-                <td class="py-3.5 px-4 text-highlighted font-medium text-xs whitespace-nowrap">
+                <td class="px-4 py-3.5 text-xs text-slate-500 whitespace-nowrap dark:text-slate-400">
                   {{ formatDate(record.created_at) }}
                 </td>
 
-                <!-- Aksi -->
-                <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                <td class="px-4 py-3.5 text-right whitespace-nowrap">
                   <div class="flex items-center justify-end gap-1.5">
-                    <button type="button"
-                      class="flex h-8 w-8 items-center justify-center rounded-lg border border-default bg-muted/5 text-highlighted hover:bg-muted/20 transition cursor-pointer"
-                      title="Edit Lowongan" @click="openEdit(record)">
+                    <button
+                      type="button"
+                      class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-blue-300 hover:text-blue-600 dark:border-slate-700 dark:text-slate-300"
+                      title="Edit Lowongan"
+                      @click="openEdit(record)"
+                    >
                       <UIcon name="i-lucide-pencil" class="size-4" />
                     </button>
-                    <button v-if="!record.candidates_count" type="button"
-                      class="flex h-8 w-8 items-center justify-center rounded-lg border border-default bg-muted/5 text-highlighted hover:bg-muted/20 hover:text-danger transition cursor-pointer"
-                      title="Hapus Lowongan" @click="deleteVacancy(record)">
+                    <button
+                      v-if="!record.candidates_count"
+                      type="button"
+                      class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-rose-300 hover:text-rose-600 dark:border-slate-700 dark:text-slate-300"
+                      title="Hapus Lowongan"
+                      @click="deleteVacancy(record)"
+                    >
                       <UIcon name="i-lucide-trash-2" class="size-4" />
                     </button>
-                    <button v-else-if="record.status !== 'closed'" type="button"
-                      class="flex h-8 w-8 items-center justify-center rounded-lg border border-default bg-muted/5 text-highlighted hover:bg-muted/20 hover:text-amber-500 transition cursor-pointer"
-                      title="Tutup Lowongan" @click="closeVacancy(record)">
+                    <button
+                      v-else-if="record.status !== 'closed'"
+                      type="button"
+                      class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-amber-300 hover:text-amber-600 dark:border-slate-700 dark:text-slate-300"
+                      title="Tutup Lowongan"
+                      @click="closeVacancy(record)"
+                    >
                       <UIcon name="i-lucide-ban" class="size-4" />
                     </button>
                   </div>
                 </td>
               </tr>
               <tr v-if="!filteredRecords.length">
-                <td colspan="6" class="p-8 text-center text-muted text-xs">
+                <td colspan="6" class="p-8 text-center text-sm text-slate-500">
                   Tidak ada lowongan ditemukan.
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
-      </UCard>
+      </article>
     </template>
 
     <!-- Modal Tambah/Edit Lowongan -->
-    <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6" role="dialog"
-      aria-modal="true">
-      <button type="button" class="absolute inset-0 bg-slate-950/60" aria-label="Tutup modal"
-        @click="closeModal"></button>
-      <UCard class="relative max-h-[92vh] w-full max-w-[75vw] overflow-y-auto">
-        <template #header>
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <p class="text-sm font-semibold text-highlighted">
-                {{ isEditMode ? 'Edit Lowongan Kerja' : 'Tambah Lowongan Baru' }}
-              </p>
-              <p class="mt-1 text-xs text-muted">
-                Isi detail divisi, departemen, unit, jabatan dan atasan langsung.
-              </p>
-            </div>
-            <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" @click="closeModal" />
+    <div v-if="showModal" class="ess-modal-backdrop" role="dialog" aria-modal="true">
+      <button
+        type="button"
+        class="absolute inset-0"
+        aria-label="Tutup modal"
+        @click="closeModal"
+      />
+      <div class="ess-modal-panel relative max-h-[92vh] w-full max-w-5xl overflow-y-auto">
+        <div class="mb-4 flex items-start justify-between gap-4 border-b border-slate-200 pb-3 dark:border-slate-800">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
+              {{ isEditMode ? 'Edit Lowongan Kerja' : 'Tambah Lowongan Baru' }}
+            </h3>
+            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Isi detail divisi, departemen, unit, jabatan dan atasan langsung.
+            </p>
           </div>
-        </template>
+          <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" @click="closeModal" />
+        </div>
 
         <form class="space-y-4" @submit.prevent="handleSubmit">
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
@@ -1377,12 +1464,12 @@ onMounted(() => {
           </div>
 
           <!-- Footer -->
-          <div class="flex justify-end gap-2 border-t border-default pt-4">
+          <div class="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
             <UButton type="button" label="Batal" color="neutral" variant="ghost" @click="closeModal" />
             <UButton type="submit" :label="isEditMode ? 'Simpan Perubahan' : 'Buat Lowongan'" :loading="isSubmitting" />
           </div>
         </form>
-      </UCard>
+      </div>
     </div>
   </section>
 </template>

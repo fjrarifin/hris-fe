@@ -25,7 +25,7 @@ const filters = reactive({
 const weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 const statusMeta = {
   upcoming: { label: 'Akan Datang', icon: 'i-lucide-clock-3' },
-  overdue: { label: 'Belum Ditandai Selesai', icon: 'i-lucide-circle-alert' },
+  overdue: { label: 'Belum Selesai', icon: 'i-lucide-circle-alert' },
   completed: { label: 'Selesai', icon: 'i-lucide-circle-check-big' },
 }
 
@@ -223,6 +223,16 @@ function locationText(item) {
     : item.location || 'Lokasi belum ditentukan'
 }
 
+function statusPillClass(status) {
+  if (status === 'completed') {
+    return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+  }
+  if (status === 'overdue') {
+    return 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
+  }
+  return 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+}
+
 watch(
   () => filters.month,
   (value, oldValue) => {
@@ -233,990 +243,485 @@ onMounted(loadAgenda)
 </script>
 
 <template>
-  <section class="agenda-page">
-    <header class="agenda-hero">
+  <section class="ess-page space-y-5">
+    <header class="ess-header !mb-0">
       <div>
-        <button type="button" class="back-link" @click="backToDashboard">
-          <UIcon name="i-lucide-arrow-left" class="size-4" /> Dashboard Recruitment
-        </button>
-        <span class="eyebrow">Recruitment Interview</span>
-        <h1>Agenda Interview</h1>
-        <p>Seluruh jadwal wawancara HR dan wawancara user dalam satu kalender operasional.</p>
+        <h1 class="ess-title">Agenda Interview</h1>
+        <p class="ess-subtitle">
+          Seluruh jadwal wawancara HR dan wawancara user dalam satu kalender operasional.
+        </p>
       </div>
-      <UButton icon="i-lucide-refresh-cw" label="Perbarui" :loading="loading" @click="loadAgenda" />
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="ess-secondary-btn" @click="backToDashboard">
+          <UIcon name="i-lucide-chart-no-axes-combined" class="size-4" />
+          <span>Dashboard</span>
+        </button>
+        <button
+          type="button"
+          class="ess-primary-btn"
+          :disabled="loading"
+          @click="loadAgenda"
+        >
+          <UIcon
+            name="i-lucide-refresh-cw"
+            class="size-4"
+            :class="{ 'animate-spin': loading }"
+          />
+          <span>Perbarui</span>
+        </button>
+      </div>
     </header>
 
-    <div v-if="errorMessage" class="error-banner">
-      <UIcon name="i-lucide-circle-alert" class="size-5" /><span>{{ errorMessage }}</span
-      ><UButton size="xs" variant="ghost" label="Coba Lagi" @click="loadAgenda" />
+    <div
+      v-if="errorMessage"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+    >
+      <div class="flex items-center gap-2">
+        <UIcon name="i-lucide-circle-alert" class="size-4 shrink-0" />
+        <span>{{ errorMessage }}</span>
+      </div>
+      <button type="button" class="ess-secondary-btn py-1 text-xs" @click="loadAgenda">
+        Coba Lagi
+      </button>
     </div>
 
-    <div class="summary-grid">
-      <article>
-        <span class="summary-icon is-blue"><UIcon name="i-lucide-calendar-days" /></span>
-        <p>
-          Total Agenda<strong>{{ summary.total || 0 }}</strong>
-        </p>
-      </article>
-      <article>
-        <span class="summary-icon is-indigo"><UIcon name="i-lucide-messages-square" /></span>
-        <p>
-          Interview HR<strong>{{ summary.hr || 0 }}</strong>
-        </p>
-      </article>
-      <article>
-        <span class="summary-icon is-violet"><UIcon name="i-lucide-users-round" /></span>
-        <p>
-          Interview User<strong>{{ summary.user || 0 }}</strong>
-        </p>
-      </article>
-      <article>
-        <span class="summary-icon is-amber"><UIcon name="i-lucide-clock-3" /></span>
-        <p>
-          Akan Datang<strong>{{ summary.upcoming || 0 }}</strong>
-        </p>
-      </article>
-      <article>
-        <span class="summary-icon is-emerald"><UIcon name="i-lucide-circle-check-big" /></span>
-        <p>
-          Sudah Selesai<strong>{{ summary.completed || 0 }}</strong>
-        </p>
-      </article>
-    </div>
-
-    <article class="agenda-shell">
-      <div class="agenda-toolbar">
-        <div class="month-navigation">
-          <UButton
-            size="sm"
-            variant="soft"
-            color="neutral"
-            icon="i-lucide-chevron-left"
-            aria-label="Bulan sebelumnya"
-            @click="changeMonth(-1)"
-          />
-          <label><span>Periode Agenda</span><input v-model="filters.month" type="month" /></label>
-          <UButton
-            size="sm"
-            variant="soft"
-            color="neutral"
-            icon="i-lucide-chevron-right"
-            aria-label="Bulan berikutnya"
-            @click="changeMonth(1)"
-          />
+    <!-- Summary Strip -->
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div class="ess-card flex items-center gap-3 p-4">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300">
+          <UIcon name="i-lucide-calendar-days" class="size-4" />
+        </span>
+        <div>
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Agenda</p>
+          <p class="text-lg font-bold text-slate-900 dark:text-slate-100">{{ summary.total || 0 }}</p>
         </div>
-        <label class="search-box"
-          ><UIcon name="i-lucide-search" class="size-4" /><input
-            v-model="filters.search"
-            type="search"
-            placeholder="Cari kandidat, lowongan, PIC, lokasi..."
-            @keyup.enter="loadAgenda"
-        /></label>
-        <select v-model="filters.type" aria-label="Jenis interview" @change="loadAgenda">
-          <option value="">Semua interview</option>
-          <option value="hr">Wawancara HR</option>
-          <option value="user">Wawancara User</option>
-        </select>
-        <select v-model="filters.status" aria-label="Status agenda" @change="loadAgenda">
-          <option value="">Semua status</option>
-          <option value="upcoming">Akan datang</option>
-          <option value="overdue">Belum ditandai selesai</option>
-          <option value="completed">Selesai</option>
-        </select>
-        <UButton
-          size="sm"
-          variant="ghost"
-          color="neutral"
-          icon="i-lucide-rotate-ccw"
-          label="Reset"
-          @click="resetFilters"
-        />
       </div>
 
-      <div class="view-heading">
+      <div class="ess-card flex items-center gap-3 p-4">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+          <UIcon name="i-lucide-messages-square" class="size-4" />
+        </span>
         <div>
-          <strong>{{ monthLabel }}</strong
-          ><small>{{ summary.total || 0 }} agenda sesuai filter</small>
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Interview HR</p>
+          <p class="text-lg font-bold text-slate-900 dark:text-slate-100">{{ summary.hr || 0 }}</p>
         </div>
-        <div class="layout-switcher" aria-label="Pilihan layout">
+      </div>
+
+      <div class="ess-card flex items-center gap-3 p-4">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+          <UIcon name="i-lucide-users-round" class="size-4" />
+        </span>
+        <div>
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Interview User</p>
+          <p class="text-lg font-bold text-slate-900 dark:text-slate-100">{{ summary.user || 0 }}</p>
+        </div>
+      </div>
+
+      <div class="ess-card flex items-center gap-3 p-4">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
+          <UIcon name="i-lucide-clock-3" class="size-4" />
+        </span>
+        <div>
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Akan Datang</p>
+          <p class="text-lg font-bold text-slate-900 dark:text-slate-100">{{ summary.upcoming || 0 }}</p>
+        </div>
+      </div>
+
+      <div class="ess-card flex items-center gap-3 p-4">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
+          <UIcon name="i-lucide-circle-check-big" class="size-4" />
+        </span>
+        <div>
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Sudah Selesai</p>
+          <p class="text-lg font-bold text-slate-900 dark:text-slate-100">{{ summary.completed || 0 }}</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Agenda Card -->
+    <article class="ess-card overflow-hidden">
+      <!-- Toolbar -->
+      <div class="grid grid-cols-1 gap-3 border-b border-slate-200 p-4 md:grid-cols-2 xl:grid-cols-[auto_1fr_170px_190px_auto] dark:border-slate-800">
+        <div class="flex items-end gap-1.5">
           <button
             type="button"
-            :class="{ active: layout === 'calendar' }"
-            @click="setLayout('calendar')"
+            class="ess-secondary-btn px-2.5"
+            aria-label="Bulan sebelumnya"
+            @click="changeMonth(-1)"
           >
-            <UIcon name="i-lucide-calendar-days" class="size-4" /> Kalender
+            <UIcon name="i-lucide-chevron-left" class="size-4" />
           </button>
-          <button type="button" :class="{ active: layout === 'list' }" @click="setLayout('list')">
-            <UIcon name="i-lucide-list" class="size-4" /> Daftar
+          <label class="flex flex-col gap-1">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Periode</span>
+            <input v-model="filters.month" type="month" class="ess-input" />
+          </label>
+          <button
+            type="button"
+            class="ess-secondary-btn px-2.5"
+            aria-label="Bulan berikutnya"
+            @click="changeMonth(1)"
+          >
+            <UIcon name="i-lucide-chevron-right" class="size-4" />
+          </button>
+        </div>
+
+        <label class="flex flex-col gap-1">
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Pencarian</span>
+          <div class="relative">
+            <UIcon
+              name="i-lucide-search"
+              class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              v-model="filters.search"
+              type="search"
+              placeholder="Cari kandidat, lowongan, PIC, lokasi..."
+              class="ess-input pl-9"
+              @keyup.enter="loadAgenda"
+            />
+          </div>
+        </label>
+
+        <label class="flex flex-col gap-1">
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Jenis</span>
+          <select v-model="filters.type" class="ess-input" @change="loadAgenda">
+            <option value="">Semua interview</option>
+            <option value="hr">Wawancara HR</option>
+            <option value="user">Wawancara User</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-1">
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Status</span>
+          <select v-model="filters.status" class="ess-input" @change="loadAgenda">
+            <option value="">Semua status</option>
+            <option value="upcoming">Akan datang</option>
+            <option value="overdue">Belum ditandai selesai</option>
+            <option value="completed">Selesai</option>
+          </select>
+        </label>
+
+        <div class="flex items-end">
+          <button type="button" class="ess-secondary-btn" @click="resetFilters">
+            <UIcon name="i-lucide-rotate-ccw" class="size-3.5" />
+            <span>Reset</span>
           </button>
         </div>
       </div>
 
-      <div class="agenda-content">
-        <div class="agenda-main">
-          <div v-if="loading && !agenda.items.length" class="loading-state">
-            <UIcon name="i-lucide-loader-circle" class="size-7 animate-spin" /><span
-              >Memuat agenda...</span
-            >
+      <!-- Subheader + View Switcher -->
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/30">
+        <div>
+          <p class="text-sm font-semibold capitalize text-slate-900 dark:text-slate-100">
+            {{ monthLabel }}
+          </p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            {{ summary.total || 0 }} agenda sesuai filter
+          </p>
+        </div>
+        <div class="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-900">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition"
+            :class="
+              layout === 'calendar'
+                ? 'bg-blue-600 text-white'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+            "
+            @click="setLayout('calendar')"
+          >
+            <UIcon name="i-lucide-calendar-days" class="size-3.5" />
+            <span>Kalender</span>
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition"
+            :class="
+              layout === 'list'
+                ? 'bg-blue-600 text-white'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+            "
+            @click="setLayout('list')"
+          >
+            <UIcon name="i-lucide-list" class="size-3.5" />
+            <span>Daftar</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Main + Detail Grid -->
+      <div class="grid grid-cols-1 xl:grid-cols-[1fr_340px]">
+        <div class="min-w-0 border-b border-slate-200 xl:border-b-0 xl:border-r dark:border-slate-800">
+          <div
+            v-if="loading && !agenda.items.length"
+            class="flex flex-col items-center justify-center gap-2 py-20 text-slate-500"
+          >
+            <UIcon name="i-lucide-loader-circle" class="size-7 animate-spin text-blue-600" />
+            <span class="text-xs">Memuat agenda...</span>
           </div>
 
           <template v-else-if="layout === 'calendar'">
-            <div class="calendar-weekdays">
-              <span v-for="day in weekdays" :key="day">{{ day }}</span>
-            </div>
-            <div class="calendar-grid">
-              <div
-                v-for="day in calendarDays"
-                :key="day.key"
-                class="calendar-day"
-                :class="{ muted: !day.currentMonth, today: day.today }"
-              >
-                <span class="day-number">{{ day.day }}</span>
-                <div class="day-events">
-                  <button
-                    v-for="item in day.items.slice(0, 3)"
-                    :key="item.key"
-                    type="button"
-                    class="calendar-event"
-                    :class="[
-                      `is-${item.kind}`,
-                      `is-${item.status}`,
-                      { selected: selectedItem?.key === item.key },
-                    ]"
-                    @click="selectedItem = item"
+            <div class="overflow-x-auto">
+              <div class="min-w-[680px]">
+                <div class="grid grid-cols-7 border-b border-slate-200 bg-slate-50/70 text-center text-xs font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-800/30 dark:text-slate-400">
+                  <span v-for="day in weekdays" :key="day" class="py-2">{{ day }}</span>
+                </div>
+                <div class="grid grid-cols-7 divide-x divide-y divide-slate-100 dark:divide-slate-800">
+                  <div
+                    v-for="day in calendarDays"
+                    :key="day.key"
+                    class="min-h-[112px] p-1.5"
+                    :class="!day.currentMonth && 'bg-slate-50/60 opacity-60 dark:bg-slate-900/40'"
                   >
-                    <span>{{ formatTime(item.scheduled_at) }}</span
-                    ><strong>{{ item.candidate_name }}</strong
-                    ><small>{{ item.kind === 'hr' ? 'HR' : `User T${item.round}` }}</small>
-                  </button>
-                  <button
-                    v-if="day.items.length > 3"
-                    type="button"
-                    class="more-events"
-                    @click="selectedItem = day.items[3]"
-                  >
-                    +{{ day.items.length - 3 }} agenda lainnya
-                  </button>
+                    <div class="mb-1 flex justify-end">
+                      <span
+                        class="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold"
+                        :class="
+                          day.today
+                            ? 'bg-blue-600 text-white'
+                            : 'text-slate-700 dark:text-slate-300'
+                        "
+                      >
+                        {{ day.day }}
+                      </span>
+                    </div>
+                    <div class="space-y-1">
+                      <button
+                        v-for="item in day.items.slice(0, 3)"
+                        :key="item.key"
+                        type="button"
+                        class="flex w-full flex-col rounded-md border px-1.5 py-1 text-left text-xs transition"
+                        :class="[
+                          selectedItem?.key === item.key
+                            ? 'border-blue-500 bg-blue-50 text-blue-900 dark:border-blue-400 dark:bg-blue-500/20 dark:text-blue-100'
+                            : item.kind === 'hr'
+                              ? 'border-indigo-200/80 bg-indigo-50/60 text-indigo-900 hover:border-indigo-400 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200'
+                              : 'border-slate-200 bg-white text-slate-800 hover:border-blue-300 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200',
+                        ]"
+                        @click="selectedItem = item"
+                      >
+                        <span class="truncate font-semibold">{{ item.candidate_name }}</span>
+                        <span class="text-[11px] opacity-75">
+                          {{ formatTime(item.scheduled_at) }} · {{ item.kind === 'hr' ? 'HR' : `User T${item.round}` }}
+                        </span>
+                      </button>
+                      <button
+                        v-if="day.items.length > 3"
+                        type="button"
+                        class="w-full rounded px-1.5 py-0.5 text-left text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                        @click="selectedItem = day.items[3]"
+                      >
+                        +{{ day.items.length - 3 }} lainnya
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </template>
 
           <template v-else>
-            <div v-if="groupedList.length" class="agenda-list">
-              <section v-for="group in groupedList" :key="group.date" class="agenda-list-group">
-                <header>
-                  <span>{{ new Date(`${group.date}T00:00:00`).getDate() }}</span>
+            <div v-if="groupedList.length" class="divide-y divide-slate-200 dark:divide-slate-800">
+              <section v-for="group in groupedList" :key="group.date" class="p-4">
+                <div class="mb-2.5 flex items-center gap-2.5">
+                  <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-sm font-bold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                    {{ new Date(`${group.date}T00:00:00`).getDate() }}
+                  </span>
                   <div>
-                    <strong>{{ formatGroupDate(group.date) }}</strong
-                    ><small>{{ group.items.length }} agenda</small>
+                    <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {{ formatGroupDate(group.date) }}
+                    </p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">
+                      {{ group.items.length }} agenda
+                    </p>
                   </div>
-                </header>
-                <button
-                  v-for="item in group.items"
-                  :key="item.key"
-                  type="button"
-                  class="agenda-list-row"
-                  :class="{ selected: selectedItem?.key === item.key }"
-                  @click="selectedItem = item"
-                >
-                  <time>{{ formatTime(item.scheduled_at) }}<small>WIB</small></time>
-                  <span class="kind-icon" :class="`is-${item.kind}`"
-                    ><UIcon
-                      :name="
-                        item.kind === 'hr' ? 'i-lucide-messages-square' : 'i-lucide-users-round'
-                      "
-                      class="size-4"
-                  /></span>
-                  <span class="list-candidate"
-                    ><strong>{{ item.candidate_name }}</strong
-                    ><small>{{ item.vacancy }} · {{ item.label }}</small></span
+                </div>
+
+                <div class="space-y-2">
+                  <button
+                    v-for="item in group.items"
+                    :key="item.key"
+                    type="button"
+                    class="flex w-full flex-wrap items-center gap-3 rounded-xl border p-3 text-left transition"
+                    :class="
+                      selectedItem?.key === item.key
+                        ? 'border-blue-500 bg-blue-50/60 dark:border-blue-400 dark:bg-blue-500/10'
+                        : 'border-slate-200/80 hover:border-blue-300 dark:border-slate-800 dark:hover:border-blue-500/40'
+                    "
+                    @click="selectedItem = item"
                   >
-                  <span class="list-location"
-                    ><strong>{{ item.interview_mode }}</strong
-                    ><small>{{ locationText(item) }}</small></span
-                  >
-                  <span class="list-interviewers"
-                    ><strong>Pewawancara</strong
-                    ><small>{{ item.interviewers.join(', ') || item.pic || '-' }}</small></span
-                  >
-                  <span class="status-badge" :class="`is-${item.status}`"
-                    ><UIcon :name="statusMeta[item.status].icon" class="size-3.5" />{{
-                      statusMeta[item.status].label
-                    }}</span
-                  >
-                  <UIcon name="i-lucide-chevron-right" class="size-4" />
-                </button>
+                    <div class="w-16 shrink-0">
+                      <p class="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        {{ formatTime(item.scheduled_at) }}
+                      </p>
+                      <p class="text-xs text-slate-400">WIB</p>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        {{ item.candidate_name }}
+                      </p>
+                      <p class="truncate text-xs text-slate-500 dark:text-slate-400">
+                        {{ item.vacancy }} · {{ item.label }}
+                      </p>
+                      <p class="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                        {{ item.interview_mode }} · {{ locationText(item) }}
+                      </p>
+                    </div>
+                    <span
+                      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium"
+                      :class="statusPillClass(item.status)"
+                    >
+                      <UIcon :name="statusMeta[item.status].icon" class="size-3" />
+                      {{ statusMeta[item.status].label }}
+                    </span>
+                  </button>
+                </div>
               </section>
             </div>
-            <div v-else class="empty-state">
-              <UIcon name="i-lucide-calendar-x-2" class="size-9" /><strong>Tidak ada agenda</strong>
-              <p>Tidak ditemukan jadwal interview pada periode dan filter ini.</p>
+            <div v-else class="flex flex-col items-center justify-center gap-2 py-16 text-center">
+              <UIcon name="i-lucide-calendar-x-2" class="size-9 text-slate-400" />
+              <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">Tidak ada agenda</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                Tidak ditemukan jadwal interview pada periode dan filter ini.
+              </p>
             </div>
           </template>
         </div>
 
-        <aside class="agenda-detail">
+        <!-- Detail Sidebar -->
+        <aside class="p-4">
           <template v-if="selectedItem">
-            <div class="detail-heading">
-              <span class="kind-icon" :class="`is-${selectedItem.kind}`"
-                ><UIcon
-                  :name="
-                    selectedItem.kind === 'hr' ? 'i-lucide-messages-square' : 'i-lucide-users-round'
-                  "
-                  class="size-5"
-              /></span>
+            <div class="flex items-start justify-between gap-2">
               <div>
-                <small>Detail Agenda</small>
-                <h2>{{ selectedItem.label }}</h2>
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  Detail Agenda
+                </p>
+                <h2 class="mt-0.5 text-base font-bold text-slate-900 dark:text-slate-100">
+                  {{ selectedItem.label }}
+                </h2>
               </div>
-              <span class="status-badge" :class="`is-${selectedItem.status}`">{{
-                statusMeta[selectedItem.status].label
-              }}</span>
+              <span
+                class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium"
+                :class="statusPillClass(selectedItem.status)"
+              >
+                {{ statusMeta[selectedItem.status].label }}
+              </span>
             </div>
-            <div class="candidate-block">
-              <span>{{
-                selectedItem.candidate_name
-                  .split(' ')
-                  .map((part) => part[0])
-                  .join('')
-                  .slice(0, 2)
-              }}</span>
-              <div>
-                <strong>{{ selectedItem.candidate_name }}</strong
-                ><small>{{ selectedItem.vacancy }}</small>
+
+            <div class="mt-4 flex items-center gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
+                {{
+                  selectedItem.candidate_name
+                    .split(' ')
+                    .map((part) => part[0])
+                    .join('')
+                    .slice(0, 2)
+                }}
+              </span>
+              <div class="min-w-0">
+                <p class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  {{ selectedItem.candidate_name }}
+                </p>
+                <p class="truncate text-xs text-slate-500 dark:text-slate-400">
+                  {{ selectedItem.vacancy }}
+                </p>
               </div>
             </div>
-            <dl class="detail-list">
+
+            <dl class="mt-4 space-y-3 text-xs">
               <div>
-                <dt><UIcon name="i-lucide-calendar-clock" /> Jadwal</dt>
-                <dd>{{ formatDateTime(selectedItem.scheduled_at) }}</dd>
+                <dt class="font-semibold text-slate-500 dark:text-slate-400">Jadwal</dt>
+                <dd class="mt-0.5 text-sm text-slate-900 dark:text-slate-100">
+                  {{ formatDateTime(selectedItem.scheduled_at) }}
+                </dd>
               </div>
               <div>
-                <dt>
-                  <UIcon
-                    :name="
-                      selectedItem.interview_mode === 'online'
-                        ? 'i-lucide-video'
-                        : 'i-lucide-map-pin'
-                    "
-                  />
-                  Tipe & Lokasi
-                </dt>
-                <dd>
-                  <strong class="capitalize">{{ selectedItem.interview_mode }}</strong
-                  ><a
+                <dt class="font-semibold text-slate-500 dark:text-slate-400">Tipe &amp; Lokasi</dt>
+                <dd class="mt-0.5 space-y-0.5 text-slate-700 dark:text-slate-200">
+                  <p class="font-medium capitalize">{{ selectedItem.interview_mode }}</p>
+                  <a
                     v-if="selectedItem.interview_mode === 'online' && selectedItem.meet_link"
                     :href="selectedItem.meet_link"
                     target="_blank"
-                    >{{ selectedItem.meet_link }}</a
-                  ><span v-else>{{ selectedItem.location || '-' }}</span>
+                    class="block break-all text-blue-600 hover:underline dark:text-blue-400"
+                  >
+                    {{ selectedItem.meet_link }}
+                  </a>
+                  <p v-else>{{ selectedItem.location || '-' }}</p>
                 </dd>
               </div>
               <div>
-                <dt><UIcon name="i-lucide-users-round" /> Pewawancara</dt>
-                <dd>{{ selectedItem.interviewers.join(', ') || selectedItem.pic || '-' }}</dd>
-              </div>
-              <div>
-                <dt><UIcon name="i-lucide-user-round-cog" /> PIC Recruitment</dt>
-                <dd>{{ selectedItem.pic || '-' }}</dd>
-              </div>
-              <div>
-                <dt><UIcon name="i-lucide-building-2" /> Organisasi</dt>
-                <dd>
-                  {{
-                    [selectedItem.department, selectedItem.unit].filter(Boolean).join(' · ') || '-'
-                  }}
+                <dt class="font-semibold text-slate-500 dark:text-slate-400">Pewawancara</dt>
+                <dd class="mt-0.5 text-slate-700 dark:text-slate-200">
+                  {{ selectedItem.interviewers.join(', ') || selectedItem.pic || '-' }}
                 </dd>
               </div>
               <div>
-                <dt><UIcon name="i-lucide-mail" /> Kontak Kandidat</dt>
-                <dd>
-                  <span>{{ selectedItem.candidate_email || '-' }}</span
-                  ><span>{{ selectedItem.candidate_phone || '-' }}</span>
+                <dt class="font-semibold text-slate-500 dark:text-slate-400">PIC Recruitment</dt>
+                <dd class="mt-0.5 text-slate-700 dark:text-slate-200">{{ selectedItem.pic || '-' }}</dd>
+              </div>
+              <div>
+                <dt class="font-semibold text-slate-500 dark:text-slate-400">Organisasi</dt>
+                <dd class="mt-0.5 text-slate-700 dark:text-slate-200">
+                  {{ [selectedItem.department, selectedItem.unit].filter(Boolean).join(' · ') || '-' }}
                 </dd>
               </div>
               <div>
-                <dt><UIcon name="i-lucide-send" /> Notifikasi</dt>
-                <dd>
-                  <span>Email: {{ selectedItem.email_sent_at ? 'Terkirim' : 'Belum dikirim' }}</span
-                  ><span
-                    >WhatsApp: {{ selectedItem.wa_sent_at ? 'Terkirim' : 'Belum dikirim' }}</span
-                  ><span>
+                <dt class="font-semibold text-slate-500 dark:text-slate-400">Kontak Kandidat</dt>
+                <dd class="mt-0.5 space-y-0.5 text-slate-700 dark:text-slate-200">
+                  <p>{{ selectedItem.candidate_email || '-' }}</p>
+                  <p>{{ selectedItem.candidate_phone || '-' }}</p>
+                </dd>
+              </div>
+              <div>
+                <dt class="font-semibold text-slate-500 dark:text-slate-400">Notifikasi</dt>
+                <dd class="mt-0.5 space-y-0.5 text-slate-700 dark:text-slate-200">
+                  <p>Email: {{ selectedItem.email_sent_at ? 'Terkirim' : 'Belum dikirim' }}</p>
+                  <p>WhatsApp: {{ selectedItem.wa_sent_at ? 'Terkirim' : 'Belum dikirim' }}</p>
+                  <p>
                     Google Calendar:
                     <a
                       v-if="selectedItem.gcal_event_link"
                       :href="selectedItem.gcal_event_link"
                       target="_blank"
-                      >Tersinkron (Buka Event)</a
+                      class="text-blue-600 hover:underline dark:text-blue-400"
                     >
+                      Tersinkron (Buka Event)
+                    </a>
                     <template v-else-if="selectedItem.gcal_event_id">Tersinkron</template>
                     <template v-else>Belum tersinkron</template>
-                  </span>
+                  </p>
                 </dd>
               </div>
               <div v-if="selectedItem.completed_at">
-                <dt><UIcon name="i-lucide-circle-check-big" /> Selesai</dt>
-                <dd>{{ formatDateTime(selectedItem.completed_at) }}</dd>
+                <dt class="font-semibold text-slate-500 dark:text-slate-400">Selesai</dt>
+                <dd class="mt-0.5 text-slate-700 dark:text-slate-200">
+                  {{ formatDateTime(selectedItem.completed_at) }}
+                </dd>
               </div>
             </dl>
-            <UButton
-              block
-              icon="i-lucide-arrow-up-right"
-              label="Buka Detail Kandidat"
+
+            <button
+              type="button"
+              class="ess-primary-btn mt-5 w-full justify-center"
               @click="openCandidate()"
-            />
-          </template>
-          <div v-else class="detail-empty">
-            <UIcon name="i-lucide-calendar-search" class="size-8" /><strong
-              >Pilih salah satu agenda</strong
             >
-            <p>Detail jadwal akan ditampilkan di sini.</p>
+              <UIcon name="i-lucide-arrow-up-right" class="size-4" />
+              <span>Buka Detail Kandidat</span>
+            </button>
+          </template>
+
+          <div v-else class="flex flex-col items-center justify-center gap-2 py-16 text-center">
+            <UIcon name="i-lucide-calendar-search" class="size-8 text-slate-400" />
+            <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Pilih salah satu agenda
+            </p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Detail jadwal akan ditampilkan di sini.
+            </p>
           </div>
         </aside>
       </div>
     </article>
   </section>
 </template>
-
-<style scoped>
-.agenda-page {
-  display: grid;
-  gap: 18px;
-  color: var(--ui-text-highlighted);
-}
-.agenda-hero,
-.agenda-shell,
-.summary-grid article {
-  border: 1px solid var(--ui-border);
-  background: var(--ui-bg);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
-}
-.agenda-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 24px;
-  border-radius: 18px;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ui-primary) 9%, var(--ui-bg)),
-    var(--ui-bg) 58%
-  );
-}
-.back-link {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 14px;
-  color: var(--ui-primary);
-  font-size: 12px;
-  font-weight: 700;
-}
-.back-link:hover {
-  text-decoration: underline;
-}
-.eyebrow {
-  color: var(--ui-primary);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-.agenda-hero h1 {
-  margin-top: 5px;
-  font-size: 25px;
-  font-weight: 850;
-  letter-spacing: -0.025em;
-}
-.agenda-hero p {
-  margin-top: 5px;
-  color: var(--ui-text-muted);
-  font-size: 13px;
-}
-.error-banner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, #ef4444 30%, var(--ui-border));
-  border-radius: 12px;
-  background: color-mix(in srgb, #ef4444 8%, var(--ui-bg));
-  color: #dc2626;
-}
-.error-banner span {
-  flex: 1;
-  font-size: 12px;
-}
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
-}
-.summary-grid article {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 15px;
-  border-radius: 14px;
-}
-.summary-grid p {
-  display: flex;
-  flex-direction: column;
-  color: var(--ui-text-muted);
-  font-size: 11px;
-}
-.summary-grid strong {
-  margin-top: 3px;
-  color: var(--ui-text-highlighted);
-  font-size: 22px;
-  line-height: 1;
-}
-.summary-icon {
-  display: grid;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
-  place-items: center;
-  border-radius: 11px;
-  font-size: 19px;
-}
-.is-blue {
-  background: color-mix(in srgb, #2563eb 14%, var(--ui-bg));
-  color: #2563eb;
-}
-.is-indigo {
-  background: color-mix(in srgb, #4f46e5 14%, var(--ui-bg));
-  color: #4f46e5;
-}
-.is-violet {
-  background: color-mix(in srgb, #9333ea 14%, var(--ui-bg));
-  color: #9333ea;
-}
-.is-amber {
-  background: color-mix(in srgb, #d97706 14%, var(--ui-bg));
-  color: #d97706;
-}
-.is-emerald {
-  background: color-mix(in srgb, #059669 14%, var(--ui-bg));
-  color: #059669;
-}
-.agenda-shell {
-  overflow: hidden;
-  border-radius: 17px;
-}
-.agenda-toolbar {
-  display: grid;
-  grid-template-columns: auto minmax(230px, 1fr) 170px 190px auto;
-  align-items: end;
-  gap: 9px;
-  padding: 15px;
-  border-bottom: 1px solid var(--ui-border);
-}
-.month-navigation {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-}
-.month-navigation label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.month-navigation label span {
-  color: var(--ui-text-muted);
-  font-size: 9px;
-  font-weight: 750;
-}
-.agenda-toolbar input,
-.agenda-toolbar select {
-  height: 36px;
-  border: 1px solid var(--ui-border);
-  border-radius: 9px;
-  background: var(--ui-bg);
-  padding: 0 10px;
-  color: var(--ui-text-highlighted);
-  font-size: 11px;
-  outline: none;
-}
-.agenda-toolbar input:focus,
-.agenda-toolbar select:focus {
-  border-color: var(--ui-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 12%, transparent);
-}
-.search-box {
-  position: relative;
-}
-.search-box svg {
-  position: absolute;
-  top: 10px;
-  left: 11px;
-  color: var(--ui-text-dimmed);
-}
-.search-box input {
-  width: 100%;
-  padding-left: 34px;
-}
-.view-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 15px;
-  padding: 12px 15px;
-  border-bottom: 1px solid var(--ui-border);
-  background: color-mix(in srgb, var(--ui-bg-muted) 40%, var(--ui-bg));
-}
-.view-heading > div:first-child {
-  display: flex;
-  flex-direction: column;
-}
-.view-heading strong {
-  font-size: 14px;
-  text-transform: capitalize;
-}
-.view-heading small {
-  margin-top: 2px;
-  color: var(--ui-text-muted);
-  font-size: 10px;
-}
-.layout-switcher {
-  display: flex;
-  padding: 3px;
-  border: 1px solid var(--ui-border);
-  border-radius: 9px;
-  background: var(--ui-bg);
-}
-.layout-switcher button {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  color: var(--ui-text-muted);
-  font-size: 10px;
-  font-weight: 700;
-}
-.layout-switcher button.active {
-  background: color-mix(in srgb, var(--ui-primary) 12%, var(--ui-bg));
-  color: var(--ui-primary);
-}
-.agenda-content {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  min-height: 620px;
-}
-.agenda-main {
-  min-width: 0;
-  border-right: 1px solid var(--ui-border);
-}
-.loading-state,
-.empty-state,
-.detail-empty {
-  display: grid;
-  min-height: 380px;
-  place-items: center;
-  align-content: center;
-  gap: 7px;
-  color: var(--ui-primary);
-}
-.loading-state span,
-.empty-state p,
-.detail-empty p {
-  color: var(--ui-text-muted);
-  font-size: 11px;
-}
-.empty-state strong,
-.detail-empty strong {
-  color: var(--ui-text-highlighted);
-  font-size: 13px;
-}
-.calendar-weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  border-bottom: 1px solid var(--ui-border);
-  background: color-mix(in srgb, var(--ui-bg-muted) 36%, var(--ui-bg));
-}
-.calendar-weekdays span {
-  padding: 8px;
-  color: var(--ui-text-muted);
-  font-size: 9px;
-  font-weight: 800;
-  text-align: center;
-  text-transform: uppercase;
-}
-.calendar-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-}
-.calendar-day {
-  position: relative;
-  min-width: 0;
-  min-height: 112px;
-  padding: 7px;
-  border-right: 1px solid var(--ui-border);
-  border-bottom: 1px solid var(--ui-border);
-  background: var(--ui-bg);
-}
-.calendar-day:nth-child(7n) {
-  border-right: 0;
-}
-.calendar-day.muted {
-  background: color-mix(in srgb, var(--ui-bg-muted) 35%, var(--ui-bg));
-}
-.calendar-day.muted > * {
-  opacity: 0.55;
-}
-.day-number {
-  display: grid;
-  width: 22px;
-  height: 22px;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--ui-text-muted);
-  font-size: 10px;
-  font-weight: 750;
-}
-.calendar-day.today .day-number {
-  background: var(--ui-primary);
-  color: white;
-}
-.day-events {
-  display: grid;
-  gap: 4px;
-  margin-top: 4px;
-}
-.calendar-event {
-  display: grid;
-  grid-template-columns: 31px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
-  padding: 4px 5px;
-  border-left: 3px solid;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--event-color) 9%, var(--ui-bg));
-  color: var(--ui-text-highlighted);
-  text-align: left;
-}
-.calendar-event.is-hr {
-  --event-color: #9333ea;
-  border-color: #9333ea;
-}
-.calendar-event.is-user {
-  --event-color: #4f46e5;
-  border-color: #4f46e5;
-}
-.calendar-event.is-completed {
-  opacity: 0.62;
-}
-.calendar-event.selected,
-.calendar-event:hover {
-  background: color-mix(in srgb, var(--event-color) 17%, var(--ui-bg));
-}
-.calendar-event span {
-  color: var(--event-color);
-  font-size: 8px;
-  font-weight: 800;
-}
-.calendar-event strong {
-  overflow: hidden;
-  font-size: 8.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.calendar-event small {
-  color: var(--ui-text-muted);
-  font-size: 7px;
-}
-.more-events {
-  padding: 2px 4px;
-  color: var(--ui-primary);
-  font-size: 8px;
-  font-weight: 700;
-  text-align: left;
-}
-.agenda-detail {
-  padding: 15px;
-  background: color-mix(in srgb, var(--ui-bg-muted) 25%, var(--ui-bg));
-}
-.detail-heading {
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr);
-  gap: 10px;
-  align-items: center;
-  padding-bottom: 13px;
-  border-bottom: 1px solid var(--ui-border);
-}
-.detail-heading > div {
-  min-width: 0;
-}
-.detail-heading small {
-  color: var(--ui-text-muted);
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-.detail-heading h2 {
-  margin-top: 2px;
-  font-size: 13px;
-  font-weight: 800;
-}
-.detail-heading > .status-badge {
-  grid-column: 1/-1;
-  justify-self: start;
-}
-.kind-icon {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
-  place-items: center;
-  border-radius: 9px;
-}
-.kind-icon.is-hr {
-  background: #f3e8ff;
-  color: #9333ea;
-}
-.kind-icon.is-user {
-  background: #e0e7ff;
-  color: #4f46e5;
-}
-.candidate-block {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 0;
-}
-.candidate-block > span {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--ui-primary) 12%, var(--ui-bg));
-  color: var(--ui-primary);
-  font-size: 11px;
-  font-weight: 800;
-}
-.candidate-block div {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-}
-.candidate-block strong {
-  font-size: 12px;
-}
-.candidate-block small {
-  margin-top: 2px;
-  color: var(--ui-text-muted);
-  font-size: 9px;
-}
-.detail-list {
-  display: grid;
-  margin-bottom: 14px;
-}
-.detail-list > div {
-  padding: 9px 0;
-  border-top: 1px solid var(--ui-border);
-}
-.detail-list dt {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ui-text-muted);
-  font-size: 9px;
-  font-weight: 750;
-  text-transform: uppercase;
-}
-.detail-list dt svg {
-  width: 13px;
-  height: 13px;
-}
-.detail-list dd {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 5px;
-  color: var(--ui-text-highlighted);
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.detail-list dd a {
-  color: var(--ui-primary);
-}
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 7px;
-  border-radius: 999px;
-  font-size: 8.5px;
-  font-weight: 750;
-  white-space: nowrap;
-}
-.status-badge.is-upcoming {
-  background: color-mix(in srgb, #2563eb 14%, var(--ui-bg));
-  color: #2563eb;
-}
-.status-badge.is-overdue {
-  background: color-mix(in srgb, #d97706 14%, var(--ui-bg));
-  color: #d97706;
-}
-.status-badge.is-completed {
-  background: color-mix(in srgb, #059669 14%, var(--ui-bg));
-  color: #059669;
-}
-.agenda-list {
-  padding: 0 14px 14px;
-}
-.agenda-list-group header {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 14px 2px 8px;
-}
-.agenda-list-group header > span {
-  display: grid;
-  width: 31px;
-  height: 31px;
-  place-items: center;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--ui-primary) 11%, var(--ui-bg));
-  color: var(--ui-primary);
-  font-size: 12px;
-  font-weight: 800;
-}
-.agenda-list-group header div {
-  display: flex;
-  flex-direction: column;
-}
-.agenda-list-group header strong {
-  font-size: 11px;
-  text-transform: capitalize;
-}
-.agenda-list-group header small {
-  color: var(--ui-text-muted);
-  font-size: 8.5px;
-}
-.agenda-list-row {
-  display: grid;
-  grid-template-columns:
-    44px 34px minmax(130px, 1.2fr) minmax(120px, 1fr) minmax(110px, 0.9fr)
-    auto 16px;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 9px;
-  border: 1px solid var(--ui-border);
-  border-radius: 10px;
-  background: var(--ui-bg);
-  text-align: left;
-}
-.agenda-list-row + .agenda-list-row {
-  margin-top: 6px;
-}
-.agenda-list-row:hover,
-.agenda-list-row.selected {
-  border-color: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-border));
-  background: color-mix(in srgb, var(--ui-primary) 5%, var(--ui-bg));
-}
-.agenda-list-row time {
-  display: flex;
-  flex-direction: column;
-  color: var(--ui-text-highlighted);
-  font-size: 11px;
-  font-weight: 800;
-}
-.agenda-list-row time small {
-  color: var(--ui-text-muted);
-  font-size: 7px;
-}
-.list-candidate,
-.list-location,
-.list-interviewers {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-}
-.list-candidate strong,
-.list-location strong,
-.list-interviewers strong {
-  overflow: hidden;
-  font-size: 9.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.list-location strong {
-  text-transform: capitalize;
-}
-.list-candidate small,
-.list-location small,
-.list-interviewers small {
-  overflow: hidden;
-  margin-top: 2px;
-  color: var(--ui-text-muted);
-  font-size: 8px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@media (max-width: 1280px) {
-  .summary-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .agenda-toolbar {
-    grid-template-columns: 1fr 1fr 150px 170px;
-  }
-  .agenda-toolbar > :last-child {
-    grid-column: 4;
-  }
-  .agenda-content {
-    grid-template-columns: minmax(0, 1fr) 270px;
-  }
-  .calendar-event {
-    grid-template-columns: 28px minmax(0, 1fr);
-  }
-  .calendar-event small {
-    display: none;
-  }
-  .agenda-list-row {
-    grid-template-columns: 42px 32px minmax(130px, 1fr) minmax(110px, 1fr) auto 15px;
-  }
-  .list-interviewers {
-    display: none;
-  }
-}
-@media (max-width: 980px) {
-  .agenda-toolbar {
-    grid-template-columns: 1fr 1fr;
-  }
-  .agenda-content {
-    grid-template-columns: 1fr;
-  }
-  .agenda-main {
-    border-right: 0;
-  }
-  .agenda-detail {
-    border-top: 1px solid var(--ui-border);
-  }
-  .calendar-grid,
-  .calendar-weekdays {
-    min-width: 850px;
-  }
-  .agenda-main {
-    overflow-x: auto;
-  }
-  .agenda-list {
-    min-width: 760px;
-  }
-}
-.kind-icon.is-hr {
-  background: color-mix(in srgb, #9333ea 14%, var(--ui-bg));
-}
-.kind-icon.is-user {
-  background: color-mix(in srgb, #4f46e5 14%, var(--ui-bg));
-}
-</style>

@@ -129,233 +129,149 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- Header Section -->
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+  <section class="ess-page space-y-5">
+    <header class="ess-header">
       <div>
-        <h1 class="text-2xl font-bold tracking-tight text-highlighted">
-          Buku Tamu / Visitor Log
-        </h1>
-        <p class="mt-1 text-sm text-muted">
-          Pantau seluruh registrasi tamu dan pengunjung gedung secara realtime.
+        <h2 class="ess-title">Buku Tamu / Visitor Log</h2>
+        <p class="ess-subtitle">
+          Pantau seluruh registrasi tamu dan pengunjung gedung secara real-time.
         </p>
       </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="ess-secondary-btn" @click="copyPublicLink">
+          <UIcon name="i-lucide-copy" class="size-4 text-blue-700 dark:text-blue-400" />
+          <span>Salin Link Visitor</span>
+        </button>
+        <button type="button" class="ess-primary-btn" :disabled="exporting" @click="handleExport">
+          <UIcon name="i-lucide-download" class="size-4" />
+          <span>{{ exporting ? 'Mengunduh...' : 'Export CSV' }}</span>
+        </button>
+      </div>
+    </header>
 
-      <div class="flex flex-wrap items-center gap-2.5">
-        <UButton
-          color="neutral"
-          variant="outline"
-          class="cursor-pointer font-medium"
-          @click="copyPublicLink"
-        >
-          <template #leading>
-            <UIcon name="i-lucide-copy" class="size-4 text-primary" />
-          </template>
-          Salin Link Form Visitor
-        </UButton>
-
-        <UButton
-          color="primary"
-          variant="solid"
-          class="cursor-pointer font-semibold"
-          :loading="exporting"
-          @click="handleExport"
-        >
-          <template #leading>
-            <UIcon name="i-lucide-download" class="size-4" />
-          </template>
-          Export CSV
-        </UButton>
+    <!-- 3-Column KPI Strip -->
+    <div class="ess-balance-strip">
+      <div class="ess-balance-cell">
+        <p class="ess-balance-value ess-balance-value--brand">{{ kpi.today_count }}</p>
+        <p class="ess-balance-label">Tamu Hari Ini</p>
+      </div>
+      <div class="ess-balance-cell">
+        <p class="ess-balance-value">{{ kpi.this_week_count }}</p>
+        <p class="ess-balance-label">Minggu Ini</p>
+      </div>
+      <div class="ess-balance-cell">
+        <p class="ess-balance-value">{{ kpi.total_count }}</p>
+        <p class="ess-balance-label">Total Keseluruhan</p>
       </div>
     </div>
 
-    <!-- KPI Cards -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <UCard class="border border-default bg-[var(--ui-bg,#ffffff)] shadow-xs">
-        <div class="flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wider text-muted">Tamu Hari Ini</p>
-            <h3 class="mt-2 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-              {{ kpi.today_count }}
-            </h3>
-          </div>
-          <div class="flex size-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-            <UIcon name="i-lucide-user-check" class="size-6" />
-          </div>
-        </div>
-      </UCard>
-
-      <UCard class="border border-default bg-[var(--ui-bg,#ffffff)] shadow-xs">
-        <div class="flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wider text-muted">Tamu Minggu Ini</p>
-            <h3 class="mt-2 text-2xl font-bold text-blue-600 dark:text-blue-400">
-              {{ kpi.this_week_count }}
-            </h3>
-          </div>
-          <div class="flex size-12 items-center justify-center rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
-            <UIcon name="i-lucide-calendar-days" class="size-6" />
-          </div>
-        </div>
-      </UCard>
-
-      <UCard class="border border-default bg-[var(--ui-bg,#ffffff)] shadow-xs">
-        <div class="flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wider text-muted">Total Keseluruhan</p>
-            <h3 class="mt-2 text-2xl font-bold text-highlighted">
-              {{ kpi.total_count }}
-            </h3>
-          </div>
-          <div class="flex size-12 items-center justify-center rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
-            <UIcon name="i-lucide-id-card" class="size-6" />
-          </div>
-        </div>
-      </UCard>
-    </div>
-
-    <!-- Filter & Search Toolbar -->
-    <UCard class="border border-default bg-[var(--ui-bg,#ffffff)] p-2">
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex flex-1 flex-wrap items-center gap-2.5">
-          <UInput
-            v-model="search"
-            placeholder="Cari no. kunjungan, identitas, nama, keperluan..."
-            class="w-full max-w-sm"
-          >
-            <template #leading>
-              <UIcon name="i-lucide-search" class="size-4 text-muted" />
-            </template>
-          </UInput>
-
-          <input
-            v-model="dateFilter"
-            type="date"
-            class="rounded-md border border-default bg-default px-3 py-2 text-xs font-medium text-highlighted focus:border-primary focus:outline-none"
-          />
-
-          <UButton
-            v-if="search || dateFilter"
-            color="neutral"
-            variant="ghost"
-            size="xs"
-            class="cursor-pointer"
-            @click="resetFilter"
-          >
-            Reset Filter
-          </UButton>
-        </div>
-
-        <div class="text-xs text-muted">
-          Total: <span class="font-bold text-highlighted">{{ meta.total }}</span> kunjungan
-        </div>
+    <!-- Filter Toolbar -->
+    <div class="ess-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex flex-1 flex-wrap items-center gap-2.5">
+        <input
+          v-model="search"
+          type="search"
+          placeholder="Cari no. kunjungan, identitas, nama, keperluan..."
+          class="ess-input w-full sm:max-w-sm"
+        />
+        <input v-model="dateFilter" type="date" class="ess-input w-full sm:w-44" />
+        <button
+          v-if="search || dateFilter"
+          type="button"
+          class="ess-secondary-btn"
+          @click="resetFilter"
+        >
+          Reset
+        </button>
       </div>
-    </UCard>
+      <div class="text-xs text-muted">
+        Total: <strong class="text-highlighted">{{ meta.total }}</strong> kunjungan
+      </div>
+    </div>
 
     <!-- Table Card -->
-    <UCard class="overflow-hidden border border-default bg-[var(--ui-bg,#ffffff)] shadow-xs">
+    <div class="ess-card overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm">
-          <thead class="border-b border-default bg-muted/20 text-xs font-semibold uppercase tracking-wider text-muted">
+        <table class="w-full text-left">
+          <thead class="border-b border-default bg-elevated/50">
             <tr>
-              <th class="px-4 py-3.5">No. Tiket & Waktu</th>
-              <th class="px-4 py-3.5">Identitas & Nama Tamu</th>
-              <th class="px-4 py-3.5">Instansi & Kontak</th>
-              <th class="px-4 py-3.5">Tujuan & Keperluan</th>
-              <th class="px-4 py-3.5">IP & Perangkat</th>
-              <th class="px-4 py-3.5 text-right">Aksi</th>
+              <th class="px-4 py-3">No. Tiket &amp; Waktu</th>
+              <th class="px-4 py-3">Identitas &amp; Nama Tamu</th>
+              <th class="px-4 py-3">Instansi &amp; Kontak</th>
+              <th class="px-4 py-3">Tujuan &amp; Keperluan</th>
+              <th class="px-4 py-3">IP &amp; Perangkat</th>
+              <th class="px-4 py-3 text-right">Aksi</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-default">
             <tr v-if="loading">
-              <td colspan="6" class="py-12 text-center text-muted">
-                <UIcon name="i-lucide-loader-2" class="size-6 animate-spin mx-auto text-primary" />
-                <p class="mt-2 text-xs">Memuat log buku tamu visitor...</p>
+              <td colspan="6" class="py-12 text-center text-sm text-muted">
+                Memuat log buku tamu visitor...
               </td>
             </tr>
-
             <tr v-else-if="logs.length === 0">
-              <td colspan="6" class="py-12 text-center text-muted">
-                <UIcon name="i-lucide-user-search" class="size-8 mx-auto text-muted/50" />
-                <p class="mt-2 text-sm font-medium">Belum ada data kunjungan tamu ditemukan</p>
+              <td colspan="6" class="py-12 text-center text-sm text-muted">
+                Belum ada data kunjungan tamu ditemukan.
               </td>
             </tr>
-
-            <tr
-              v-for="item in logs"
-              v-else
-              :key="item.id"
-              class="hover:bg-muted/30 transition-colors"
-            >
-              <!-- No Tiket & Waktu -->
-              <td class="px-4 py-3.5 whitespace-nowrap">
+            <tr v-for="item in logs" v-else :key="item.id">
+              <td class="whitespace-nowrap px-4 py-3">
                 <UBadge color="primary" variant="subtle" size="sm" class="font-mono font-bold">
                   {{ item.nomor_kunjungan }}
                 </UBadge>
-                <div class="mt-1 text-xs text-muted">
+                <p class="mt-1 text-xs text-muted">
                   {{ formatDateTime(item.waktu_masuk || item.created_at) }}
-                </div>
+                </p>
               </td>
-
-              <!-- Identitas & Nama -->
-              <td class="px-4 py-3.5">
-                <div class="font-bold text-highlighted">{{ item.nama_visitor }}</div>
-                <div class="font-mono text-xs text-primary font-medium">{{ item.nomor_identitas }}</div>
+              <td class="px-4 py-3">
+                <p class="font-semibold text-highlighted">{{ item.nama_visitor }}</p>
+                <p class="font-mono text-xs text-blue-700 dark:text-blue-400">
+                  {{ item.nomor_identitas }}
+                </p>
               </td>
-
-              <!-- Instansi & Kontak -->
-              <td class="px-4 py-3.5">
-                <div class="text-xs font-medium text-highlighted">{{ item.instansi || '-' }}</div>
-                <div class="text-[11px] font-mono text-muted">{{ item.no_hp || '-' }}</div>
+              <td class="px-4 py-3">
+                <p class="font-medium text-highlighted">{{ item.instansi || '-' }}</p>
+                <p class="font-mono text-xs text-muted">{{ item.no_hp || '-' }}</p>
               </td>
-
-              <!-- Tujuan & Keperluan -->
-              <td class="px-4 py-3.5 max-w-xs">
-                <div v-if="item.tujuan_bertemu" class="text-xs font-semibold text-highlighted mb-0.5">
+              <td class="max-w-xs px-4 py-3">
+                <p v-if="item.tujuan_bertemu" class="font-semibold text-highlighted">
                   Bertemu: {{ item.tujuan_bertemu }}
-                </div>
-                <div class="text-xs text-muted line-clamp-2" :title="item.keperluan">
+                </p>
+                <p class="line-clamp-2 text-xs text-muted" :title="item.keperluan">
                   {{ item.keperluan }}
-                </div>
+                </p>
               </td>
-
-              <!-- IP & User Agent -->
-              <td class="px-4 py-3.5 max-w-[180px]">
-                <div class="font-mono text-xs text-muted">{{ item.ip_address || '-' }}</div>
-                <div class="text-[10px] text-muted truncate" :title="item.user_agent">
+              <td class="max-w-[180px] px-4 py-3">
+                <p class="font-mono text-xs text-muted">{{ item.ip_address || '-' }}</p>
+                <p class="truncate text-xs text-muted" :title="item.user_agent">
                   {{ item.user_agent || '-' }}
-                </div>
+                </p>
               </td>
-
-              <!-- Aksi -->
-              <td class="px-4 py-3.5 text-right">
+              <td class="px-4 py-3 text-right">
                 <UButton
                   size="xs"
                   color="error"
-                  variant="ghost"
-                  class="cursor-pointer text-red-500 hover:text-red-600"
+                  variant="soft"
+                  icon="i-lucide-trash-2"
                   title="Hapus Log"
+                  aria-label="Hapus Log"
                   @click="handleDelete(item)"
-                >
-                  <UIcon name="i-lucide-trash-2" class="size-3.5" />
-                </UButton>
+                />
               </td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <!-- Pagination -->
-      <div v-if="meta.total > meta.per_page" class="flex items-center justify-between border-t border-default p-4">
+      <div
+        v-if="meta.total > meta.per_page"
+        class="flex items-center justify-between border-t border-default px-4 py-3"
+      >
         <p class="text-xs text-muted">
           Menampilkan {{ logs.length }} dari total {{ meta.total }} kunjungan
         </p>
-        <UPagination
-          v-model="page"
-          :page-count="meta.per_page"
-          :total="meta.total"
-        />
+        <UPagination v-model="page" :page-count="meta.per_page" :total="meta.total" />
       </div>
-    </UCard>
-  </div>
+    </div>
+  </section>
 </template>

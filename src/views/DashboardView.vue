@@ -534,169 +534,221 @@ async function notifyHrCancellation(action) {
   }
 }
 
+function employeeInitials(name) {
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean)
+  return words.slice(0, 2).map((w) => w.charAt(0)).join('').toUpperCase() || 'K'
+}
+
+function shortDayName(dateStr) {
+  if (!dateStr) return '-'
+  const date = new Date(`${dateStr}T00:00:00`)
+  return new Intl.DateTimeFormat('id-ID', { weekday: 'short' }).format(date).replace('.', '')
+}
+
+function dayNumber(dateStr) {
+  if (!dateStr) return '-'
+  return String(Number(dateStr.slice(8, 10)))
+}
+
+function weeklyShortCode(status) {
+  if (status === 'checked_out') return 'H'
+  if (status === 'working' || status === 'present') return 'M'
+  if (status === 'public_holiday' || status === 'ph') return 'PH'
+  if (status === 'extra_off' || status === 'eo') return 'EO'
+  if (status === 'missing_in' || status === 'missing_out') return '!'
+  if (status === 'absent') return 'A'
+  return '-'
+}
+
+function weeklyTileClass(status) {
+  if (status === 'checked_out') {
+    return 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300'
+  }
+  if (status === 'working' || status === 'present') {
+    return 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-300'
+  }
+  if (status === 'public_holiday' || status === 'ph' || status === 'extra_off' || status === 'eo') {
+    return 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800/60 dark:bg-sky-950/40 dark:text-sky-300'
+  }
+  if (status === 'missing_in' || status === 'missing_out') {
+    return 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300'
+  }
+  if (status === 'absent') {
+    return 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300'
+  }
+  return 'border-default bg-elevated/60 text-muted'
+}
+
 onMounted(loadDashboard)
 </script>
 
 <template>
-  <section class="employee-page staff-dashboard-page space-y-6 p-4 sm:p-6 lg:p-8">
-    <UCard
-      v-if="!isStaff"
-      class="dashboard-hero overflow-hidden border border-blue-100 bg-linear-to-br from-white via-blue-50 to-blue-100"
-    >
-      <div class="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-        <div>
-          <p class="text-sm font-medium text-blue-700">
-            {{ isHr ? 'Dashboard Operasional HR' : 'HRIS Dashboard' }}
-          </p>
-          <h2 class="mt-3 text-2xl font-semibold text-slate-900 sm:text-3xl">
-            Selamat datang, {{ auth.user?.name }}
-          </h2>
-          <p v-if="isStaff" class="mt-3 max-w-xl text-sm text-slate-600 sm:text-base">
-            Lihat kehadiran, saldo pengajuan, dan data diri Anda dari portal karyawan.
-          </p>
-          <p v-else-if="isHr" class="mt-3 max-w-xl text-sm text-slate-600 sm:text-base">
-            Monitor kehadiran, ketidakhadiran, lembur, dan kontrak karyawan berdasarkan data aktual
-            hari ini.
-          </p>
-          <p v-else class="mt-3 max-w-xl text-sm text-slate-600 sm:text-base">
-            Pantau ringkasan data karyawan, absensi, cuti, dan payroll dari satu halaman.
-          </p>
-        </div>
-
-        <UButton
-          v-if="isStaff"
-          to="/staff/profile"
-          color="primary"
-          variant="solid"
-          label="Lihat Profil Saya"
-        />
-        <UButton
-          v-else-if="auth.canAccess('employees')"
-          to="/employees"
-          color="primary"
-          variant="solid"
-          label="Lihat Karyawan"
-        />
+  <section :class="isStaff ? 'employee-page staff-dashboard-page space-y-6 p-4 sm:p-6 lg:p-8' : 'ess-page space-y-5'">
+    <header v-if="!isStaff" class="ess-header !mb-0">
+      <div>
+        <h1 class="ess-title">{{ isHr ? 'Dashboard HR' : 'Dashboard HRIS' }}</h1>
+        <p v-if="isHr" class="ess-subtitle">
+          Ringkasan operasional kehadiran, ketidakhadiran, lembur, dan kontrak karyawan
+          <span v-if="hrDashboard?.as_of_date">per {{ formatDate(hrDashboard.as_of_date) }}</span>.
+        </p>
+        <p v-else class="ess-subtitle">
+          Pantau ringkasan data karyawan, absensi, cuti, dan payroll dari satu halaman.
+        </p>
       </div>
-    </UCard>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <RouterLink
+          v-if="isHr"
+          to="/hr/internal-dashboard"
+          class="ess-secondary-btn"
+        >
+          <UIcon name="i-lucide-shield-check" class="size-4" />
+          <span>Dashboard Internal</span>
+        </RouterLink>
+        <RouterLink
+          v-if="auth.canAccess('employees')"
+          to="/employees"
+          class="ess-secondary-btn"
+        >
+          <UIcon name="i-lucide-users" class="size-4" />
+          <span>Data Karyawan</span>
+        </RouterLink>
+        <button
+          v-if="isHr"
+          type="button"
+          class="ess-primary-btn"
+          :disabled="loading"
+          @click="loadDashboard"
+        >
+          <UIcon name="i-lucide-refresh-cw" class="size-4" :class="{ 'animate-spin': loading }" />
+          <span>Perbarui</span>
+        </button>
+      </div>
+    </header>
 
     <AlertToastBridge :message="message" :error="errorMessage" />
 
     <div v-if="loading" class="py-12 text-center text-sm text-muted">Memuat ringkasan...</div>
 
-    <div v-else-if="isStaff && dashboard" class="space-y-5">
-      <section class="overflow-hidden rounded-2xl border border-default bg-default shadow-sm">
-        <div
-          class="relative overflow-hidden bg-linear-to-br from-primary-950 via-slate-900 to-slate-950 px-5 py-5 text-white sm:px-6"
-        >
-          <div class="absolute -right-12 -top-16 size-44 rounded-full bg-primary-400/15"></div>
-          <div class="absolute -left-16 bottom-0 size-36 rounded-full bg-info-400/10"></div>
-          <div class="relative flex items-start justify-between gap-4">
-            <div class="flex min-w-0 items-center gap-4">
-              <div
-                class="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-lg font-semibold shadow-lg"
-              >
-                {{ staffEmployeeInitials }}
-              </div>
-              <div class="min-w-0">
-                <p class="text-xs font-medium uppercase tracking-wide text-primary-100/80">
-                  Portal Karyawan
-                </p>
-                <h2 class="mt-1 truncate text-2xl font-semibold sm:text-3xl">
-                  {{ staffEmployeeName }}
-                </h2>
-                <p class="mt-1 truncate text-sm text-slate-300">
-                  {{ dashboard.employee.position || 'Karyawan' }} -
-                  {{ dashboard.employee.department || '-' }}
-                </p>
-              </div>
-            </div>
-            <UButton
-              to="/staff/profile"
-              color="neutral"
-              variant="soft"
-              size="sm"
-              icon="i-lucide-user-round"
-              label="Profil"
-              class="hidden sm:inline-flex"
-            />
+    <div v-else-if="isStaff && dashboard" class="w-full space-y-5">
+      <!-- Top Greeting Strip -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-3.5">
+          <div
+            class="flex size-12 shrink-0 items-center justify-center rounded-full bg-blue-700 text-sm font-bold text-white shadow-xs"
+          >
+            {{ staffEmployeeInitials }}
+          </div>
+          <div class="min-w-0">
+            <h2 class="truncate text-xl font-bold tracking-tight text-highlighted sm:text-2xl">
+              Halo, {{ staffEmployeeName }}
+            </h2>
+            <p class="truncate text-xs text-muted sm:text-sm">
+              {{ dashboard.employee.position || 'Karyawan' }} ·
+              {{ dashboard.employee.department || '-' }}
+            </p>
           </div>
         </div>
 
-        <div class="grid gap-4 p-4 lg:grid-cols-[1.2fr_1fr]">
-          <div class="min-w-0 rounded-xl border border-default bg-elevated/30 p-4">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <p class="text-sm text-muted">Hari ini</p>
-                <p class="mt-1 font-medium text-highlighted">{{ staffTodayDateLabel }}</p>
-              </div>
-              <UBadge
-                :color="weeklyAttendanceColor(staffTodayAttendance?.status)"
-                variant="subtle"
-                :label="staffTodayStatus"
-              />
+        <div class="flex items-center gap-2">
+          <RouterLink to="/staff/gate-qr" class="ess-secondary-btn !min-h-9 !px-3 !text-xs">
+            <UIcon name="i-lucide-qr-code" class="size-4 text-blue-700 dark:text-blue-400" />
+            <span>QR Gate</span>
+          </RouterLink>
+          <RouterLink to="/staff/profile" class="ess-secondary-btn !min-h-9 !px-3 !text-xs">
+            <UIcon name="i-lucide-user-round" class="size-4 text-muted" />
+            <span>Profil</span>
+          </RouterLink>
+        </div>
+      </div>
+
+      <!-- Hero Grid: Corporate Blue Attendance Focal Card + Quick Menu -->
+      <div class="grid gap-4 lg:grid-cols-12">
+        <section class="ess-focal-card flex flex-col justify-between p-5 sm:p-6 lg:col-span-7">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p class="text-xs font-medium text-blue-100/90">Kehadiran Hari Ini</p>
+              <p class="mt-0.5 text-base font-bold text-white sm:text-lg">{{ staffTodayDateLabel }}</p>
             </div>
-            <div class="mt-5 grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 lg:gap-4">
-              <div class="flex min-w-0 items-center gap-3 rounded-xl border border-default bg-default px-4 py-3.5 shadow-sm lg:px-5 lg:py-4">
-                <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-success/10 text-success lg:size-11">
-                  <UIcon name="i-lucide-log-in" class="size-5" />
-                </span>
-                <div class="min-w-0">
-                  <p class="text-xs font-medium text-muted">Jam Masuk</p>
-                  <p class="mt-1 truncate text-xl font-bold leading-none tracking-tight text-highlighted lg:text-2xl">
-                    {{ formatTime(staffTodayAttendance?.scan_in) }}
-                  </p>
-                </div>
+            <span
+              class="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white ring-1 ring-white/25"
+            >
+              {{ staffTodayStatus }}
+            </span>
+          </div>
+
+          <div class="mt-5 grid grid-cols-2 gap-3">
+            <div class="rounded-xl bg-white/12 px-4 py-3 ring-1 ring-white/15">
+              <div class="flex items-center gap-2 text-xs text-blue-100">
+                <UIcon name="i-lucide-log-in" class="size-4 text-emerald-300" />
+                <span>Jam Masuk</span>
               </div>
-              <div class="flex min-w-0 items-center gap-3 rounded-xl border border-default bg-default px-4 py-3.5 shadow-sm lg:px-5 lg:py-4">
-                <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning/10 text-warning lg:size-11">
-                  <UIcon name="i-lucide-log-out" class="size-5" />
-                </span>
-                <div class="min-w-0">
-                  <p class="text-xs font-medium text-muted">Jam Pulang</p>
-                  <p class="mt-1 truncate text-xl font-bold leading-none tracking-tight text-highlighted lg:text-2xl">
-                    {{ formatTime(staffTodayAttendance?.scan_out) }}
-                  </p>
-                </div>
+              <p class="mt-1.5 text-xl font-bold tabular-nums text-white sm:text-2xl">
+                {{ formatTime(staffTodayAttendance?.scan_in) }}
+              </p>
+            </div>
+            <div class="rounded-xl bg-white/12 px-4 py-3 ring-1 ring-white/15">
+              <div class="flex items-center gap-2 text-xs text-blue-100">
+                <UIcon name="i-lucide-log-out" class="size-4 text-amber-300" />
+                <span>Jam Pulang</span>
               </div>
+              <p class="mt-1.5 text-xl font-bold tabular-nums text-white sm:text-2xl">
+                {{ formatTime(staffTodayAttendance?.scan_out) }}
+              </p>
             </div>
           </div>
 
-          <!-- <div class="min-w-0 rounded-xl border border-default bg-elevated/30 p-4">
-            <div class="flex items-center justify-between gap-3">
-              <div>
-                <p class="text-sm text-muted">Menu cepat</p>
-                <p class="mt-1 font-medium text-highlighted">Akses pengajuan dan data diri</p>
-              </div>
-              <UButton
-                to="/staff/profile"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                icon="i-lucide-arrow-up-right"
-                aria-label="Buka profil"
-                class="sm:hidden"
-              />
-            </div>
-            <div class="-mx-1 mt-4 flex gap-3 overflow-x-auto px-1 pb-1 lg:grid lg:grid-cols-6 lg:overflow-visible">
-              <UButton
-                v-for="action in staffQuickActions"
-                :key="action.label"
-                :to="action.to"
-                :color="action.color"
-                variant="soft"
-                class="min-w-24 justify-center lg:min-w-0"
-              >
-                <span class="flex flex-col items-center gap-2 py-1">
-                  <UIcon :name="action.icon" class="size-5" />
-                  <span class="text-xs font-medium">{{ action.label }}</span>
-                </span>
-              </UButton>
-            </div>
-          </div> -->
-        </div>
-      </section>
+          <div class="mt-5 flex flex-wrap items-center gap-2.5">
+            <RouterLink
+              v-if="auth.user?.allow_mobile_attendance"
+              to="/staff/self-attendance"
+              class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-blue-800 shadow-xs transition hover:bg-blue-50"
+            >
+              <UIcon name="i-lucide-camera" class="size-4" />
+              <span>Absen Sekarang</span>
+            </RouterLink>
+            <RouterLink
+              to="/staff/attendance"
+              class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-white/12 px-4 text-sm font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20"
+            >
+              <UIcon name="i-lucide-calendar-clock" class="size-4" />
+              <span>Riwayat Absensi</span>
+            </RouterLink>
+          </div>
+        </section>
 
+        <!-- Quick Menu Card -->
+        <section class="ess-card flex flex-col justify-between p-5 lg:col-span-5">
+          <div class="mb-3 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-highlighted">Menu Cepat</h3>
+            <RouterLink
+              to="/staff/guide"
+              class="text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400"
+            >
+              Pusat Bantuan
+            </RouterLink>
+          </div>
+          <div class="grid grid-cols-4 gap-2">
+            <RouterLink
+              v-for="action in staffQuickActions.slice(0, 8)"
+              :key="action.label"
+              :to="action.to"
+              class="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-default bg-elevated px-2 py-3 text-center transition hover:border-blue-500/50 hover:bg-accented"
+            >
+              <span
+                class="flex size-9 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
+              >
+                <UIcon :name="action.icon" class="size-4.5" />
+              </span>
+              <span class="truncate text-[11px] font-semibold text-highlighted">
+                {{ action.label }}
+              </span>
+            </RouterLink>
+          </div>
+        </section>
+      </div>
+
+      <!-- Cutoff Attendance & Balances -->
       <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
           v-for="statistic in statistics"
@@ -707,182 +759,285 @@ onMounted(loadDashboard)
       </div>
 
       <!-- Ringkasan Bulan Berjalan & Layanan Mandiri -->
-      <UCard v-if="dashboard.monthly_insights">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
+      <section v-if="dashboard.monthly_insights" class="ess-card p-4 sm:p-5">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-              <h3 class="text-base font-semibold text-highlighted">Ringkasan Bulan Berjalan</h3>
-              <UBadge color="primary" variant="subtle" size="xs">
-                {{ formatDate(dashboard.monthly_insights.period_start) }} –
+              <h3 class="text-sm font-bold text-highlighted sm:text-base">
+                Ringkasan Bulan Berjalan
+              </h3>
+              <span
+                class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
+              >
+                {{ formatDate(dashboard.monthly_insights.period_start) }} -
                 {{ formatDate(dashboard.monthly_insights.period_end) }}
-              </UBadge>
+              </span>
             </div>
             <p class="mt-1 text-xs text-muted">
-              Pantau lembur disetujui, pengajuan aktif, dan akses cepat ke slip gaji, riwayat karir, serta surat keterangan.
+              Lembur disetujui, pengajuan aktif, dan akses cepat layanan mandiri.
             </p>
           </div>
 
-          <div class="flex flex-wrap gap-2">
-            <UButton
-              to="/staff/payslips"
-              size="sm"
-              color="primary"
-              variant="soft"
-              icon="i-lucide-wallet-cards"
-              label="Slip Gaji"
-            />
-            <UButton
-              to="/staff/career"
-              size="sm"
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-trending-up"
-              label="Riwayat Karir"
-            />
-            <UButton
-              to="/staff/letters"
-              size="sm"
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-file-badge"
-              label="Surat Keterangan"
-            />
-            <UButton
-              to="/staff/overtime-history"
-              size="sm"
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-clock-4"
-              label="Rekap Lembur"
-            />
+          <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <RouterLink to="/staff/payslips" class="ess-secondary-btn !min-h-9 !px-3 !text-xs">
+              <UIcon name="i-lucide-wallet-cards" class="size-3.5 text-blue-700 dark:text-blue-400" />
+              <span>Slip Gaji</span>
+            </RouterLink>
+            <RouterLink to="/staff/career" class="ess-secondary-btn !min-h-9 !px-3 !text-xs">
+              <UIcon name="i-lucide-trending-up" class="size-3.5 text-muted" />
+              <span>Karir</span>
+            </RouterLink>
+            <RouterLink to="/staff/letters" class="ess-secondary-btn !min-h-9 !px-3 !text-xs">
+              <UIcon name="i-lucide-file-badge" class="size-3.5 text-muted" />
+              <span>Surat</span>
+            </RouterLink>
+            <RouterLink to="/staff/overtime-history" class="ess-secondary-btn !min-h-9 !px-3 !text-xs">
+              <UIcon name="i-lucide-clock-4" class="size-3.5 text-muted" />
+              <span>Lembur</span>
+            </RouterLink>
           </div>
         </div>
 
-        <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div class="rounded-xl border border-default bg-elevated/30 p-3.5">
-            <div class="text-xs text-muted">Lembur Disetujui</div>
-            <div class="mt-1 text-lg font-bold text-highlighted">
+        <div class="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+          <div class="rounded-xl border border-default bg-elevated/60 p-3 sm:p-3.5">
+            <p class="text-[11px] font-medium text-muted sm:text-xs">Lembur Disetujui</p>
+            <p class="mt-1 text-base font-bold tabular-nums text-highlighted sm:text-lg">
               {{ dashboard.monthly_insights.approved_overtime_hours }} jam
-            </div>
-            <div class="mt-0.5 text-xs text-muted">
+            </p>
+            <p class="mt-0.5 text-[11px] text-muted">
               {{ dashboard.monthly_insights.approved_overtime_count }} pengajuan
-            </div>
+            </p>
           </div>
 
-          <div class="rounded-xl border border-default bg-elevated/30 p-3.5">
-            <div class="text-xs text-muted">Cuti &amp; Izin Periode Ini</div>
-            <div class="mt-1 text-lg font-bold text-highlighted">
+          <div class="rounded-xl border border-default bg-elevated/60 p-3 sm:p-3.5">
+            <p class="text-[11px] font-medium text-muted sm:text-xs">Cuti &amp; Izin</p>
+            <p class="mt-1 text-base font-bold tabular-nums text-highlighted sm:text-lg">
               {{
                 dashboard.monthly_insights.approved_leave_count +
                 dashboard.monthly_insights.approved_permission_count
               }}
-            </div>
-            <div class="mt-0.5 text-xs text-muted">
+            </p>
+            <p class="mt-0.5 text-[11px] text-muted">
               {{ dashboard.monthly_insights.approved_leave_count }} cuti ·
               {{ dashboard.monthly_insights.approved_permission_count }} izin/sakit
-            </div>
+            </p>
           </div>
 
-          <div class="rounded-xl border border-default bg-elevated/30 p-3.5">
-            <div class="text-xs text-muted">Menunggu Persetujuan</div>
-            <div class="mt-1 text-lg font-bold text-highlighted">
+          <div class="rounded-xl border border-default bg-elevated/60 p-3 sm:p-3.5">
+            <p class="text-[11px] font-medium text-muted sm:text-xs">Menunggu Approval</p>
+            <p class="mt-1 text-base font-bold tabular-nums text-highlighted sm:text-lg">
               {{ dashboard.monthly_insights.pending_requests_count }}
-            </div>
-            <div class="mt-0.5 text-xs text-muted">Pengajuan aktif Anda</div>
+            </p>
+            <p class="mt-0.5 text-[11px] text-muted">Pengajuan aktif Anda</p>
           </div>
 
-          <div class="rounded-xl border border-default bg-elevated/30 p-3.5">
-            <div class="text-xs text-muted">Slip Gaji Terbaru</div>
-            <div class="mt-1 text-sm font-bold text-highlighted">
+          <div class="rounded-xl border border-default bg-elevated/60 p-3 sm:p-3.5">
+            <p class="text-[11px] font-medium text-muted sm:text-xs">Slip Gaji Terbaru</p>
+            <p class="mt-1 truncate text-sm font-bold text-highlighted sm:text-base">
               {{
                 dashboard.monthly_insights.latest_payslip
                   ? dashboard.monthly_insights.latest_payslip.period_label
                   : 'Belum dirilis'
               }}
-            </div>
-            <div class="mt-0.5 text-xs text-muted">
+            </p>
+            <p class="mt-0.5 truncate text-[11px] text-muted">
               {{
                 dashboard.monthly_insights.latest_payslip
-                  ? 'Tersedia (terproteksi password)'
+                  ? 'Tersedia (PDF terproteksi)'
                   : 'Menunggu rilis HR'
               }}
-            </div>
+            </p>
           </div>
         </div>
-      </UCard>
+      </section>
+
+      <!-- Kehadiran Minggu Ini & Bawahan Langsung (side-by-side on desktop when subordinates exist) -->
+      <div
+        :class="[
+          'grid gap-4',
+          dashboard.has_subordinates ? 'xl:grid-cols-12' : 'grid-cols-1',
+        ]"
+      >
+        <!-- Kehadiran Minggu Ini -->
+        <section
+          :class="[
+            'ess-card flex flex-col p-4 sm:p-5',
+            dashboard.has_subordinates ? 'xl:col-span-7' : '',
+          ]"
+        >
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-highlighted sm:text-base">Kehadiran Minggu Ini</h3>
+              <p class="mt-0.5 text-xs text-muted">
+                {{ formatDate(dashboard.weekly_attendance.start_date) }} -
+                {{ formatDate(dashboard.weekly_attendance.end_date) }}
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span
+                class="inline-flex items-center rounded-full bg-elevated px-2.5 py-1 text-[11px] font-semibold text-highlighted ring-1 ring-default"
+              >
+                Total: {{ dashboard.weekly_attendance.total_duration }}
+              </span>
+              <RouterLink
+                to="/staff/attendance"
+                class="text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400"
+              >
+                Lihat Semua
+              </RouterLink>
+            </div>
+          </div>
+
+          <!-- 7-Day Compact Strip (responsive on mobile & desktop) -->
+          <div class="mt-4 grid grid-cols-7 gap-1.5 sm:gap-2">
+            <div
+              v-for="day in dashboard.weekly_attendance.days"
+              :key="`strip-${day.date}`"
+              :class="[
+                'flex flex-col items-center justify-center rounded-xl border px-1 py-2 text-center transition',
+                weeklyTileClass(day.status),
+                day.date === dashboard.as_of_date && 'ring-2 ring-blue-600/60',
+              ]"
+            >
+              <span class="text-[10px] font-medium opacity-80">{{ shortDayName(day.date) }}</span>
+              <span class="mt-0.5 text-sm font-bold tabular-nums">{{ dayNumber(day.date) }}</span>
+              <span class="mt-0.5 text-[10px] font-bold">{{ weeklyShortCode(day.status) }}</span>
+            </div>
+          </div>
+
+          <!-- Compact Daily Detail Rows -->
+          <div class="mt-4 divide-y divide-default rounded-xl border border-default bg-elevated/35">
+            <div
+              v-for="day in dashboard.weekly_attendance.days"
+              :key="day.date"
+              class="flex items-center justify-between gap-3 px-3 py-2.5 text-xs sm:px-3.5"
+            >
+              <div class="min-w-0">
+                <p class="font-semibold text-highlighted">{{ formatDate(day.date) }}</p>
+                <p class="mt-0.5 text-[11px] text-muted">
+                  Masuk {{ formatTime(day.scan_in) }} · Pulang {{ formatTime(day.scan_out) }}
+                </p>
+              </div>
+              <div class="flex shrink-0 items-center gap-2">
+                <span
+                  v-if="day.duration && day.duration !== '-'"
+                  class="hidden text-[11px] font-medium tabular-nums text-muted sm:inline"
+                >
+                  {{ day.duration }}
+                </span>
+                <UBadge
+                  :color="weeklyAttendanceColor(day.status)"
+                  variant="subtle"
+                  size="xs"
+                  :label="weeklyAttendanceLabel(day.status)"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bawahan Langsung -->
+        <section
+          v-if="dashboard.has_subordinates"
+          class="ess-card flex flex-col p-4 sm:p-5 xl:col-span-5"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-highlighted sm:text-base">Bawahan Langsung</h3>
+                <span
+                  class="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
+                >
+                  {{ dashboard.subordinates_today.length }}
+                </span>
+              </div>
+              <p class="mt-0.5 text-xs text-muted">Status kehadiran tim hari ini.</p>
+            </div>
+            <RouterLink
+              to="/staff/team-attendances"
+              class="shrink-0 text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400"
+            >
+              Kehadiran Tim
+            </RouterLink>
+          </div>
+
+          <div class="mt-4 divide-y divide-default rounded-xl border border-default bg-elevated/35">
+            <div
+              v-for="employee in dashboard.subordinates_today"
+              :key="employee.nik"
+              class="space-y-2.5 p-3 sm:p-3.5"
+            >
+              <div class="flex items-start justify-between gap-2.5">
+                <div class="flex min-w-0 items-center gap-2.5">
+                  <div
+                    class="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
+                  >
+                    {{ employeeInitials(employee.name) }}
+                  </div>
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-semibold text-highlighted">
+                      {{ employee.name }}
+                    </p>
+                    <p class="truncate text-[11px] text-muted">
+                      {{ employee.position }} · {{ employee.department }}
+                    </p>
+                  </div>
+                </div>
+                <UBadge
+                  :color="subordinateAttendanceColor(subordinateAttendanceStatus(employee))"
+                  variant="subtle"
+                  size="xs"
+                  :label="subordinateAttendanceLabel(subordinateAttendanceStatus(employee))"
+                />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 rounded-lg border border-default bg-default px-3 py-2 text-xs">
+                <div>
+                  <span class="text-[10px] font-medium uppercase text-muted">Masuk</span>
+                  <p class="mt-0.5 font-semibold tabular-nums text-highlighted">
+                    {{ formatTime(employee.scan_in) }}
+                  </p>
+                </div>
+                <div class="text-right">
+                  <span class="text-[10px] font-medium uppercase text-muted">Keluar</span>
+                  <p class="mt-0.5 font-semibold tabular-nums text-highlighted">
+                    {{ formatTime(employee.scan_out) }}
+                  </p>
+                </div>
+              </div>
+
+              <div v-if="employee.status_actions?.length" class="flex flex-wrap items-center gap-2">
+                <template v-for="action in employee.status_actions" :key="action.key">
+                  <UButton
+                    v-if="action.type === 'edit_schedule'"
+                    size="xs"
+                    color="warning"
+                    variant="soft"
+                    icon="i-lucide-calendar-clock"
+                    :label="action.label"
+                    :to="scheduleActionRoute(action)"
+                  />
+                  <UButton
+                    v-else-if="action.type === 'notify_hr_cancellation'"
+                    size="xs"
+                    color="warning"
+                    variant="soft"
+                    icon="i-lucide-send"
+                    :label="action.label"
+                    :loading="actingSubordinateAction === action.key"
+                    @click="notifyHrCancellation(action)"
+                  />
+                </template>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
 
     <div v-else-if="!isHr" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
       <StatCard v-for="statistic in statistics" :key="statistic.title" v-bind="statistic" />
     </div>
-
-    <UCard
-      v-if="isStaff && dashboard && dashboard.has_subordinates"
-      :title="`Bawahan Langsung (${dashboard.subordinates_today.length})`"
-      description="Status kehadiran bawahan berdasarkan scan absensi hari ini."
-    >
-      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        <div
-          v-for="employee in dashboard.subordinates_today"
-          :key="employee.nik"
-          class="rounded-xl border border-default p-4 text-sm"
-        >
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <p class="truncate font-medium text-highlighted">{{ employee.name }}</p>
-              <p class="mt-1 text-xs text-muted">{{ employee.nik }}</p>
-            </div>
-            <UBadge
-              :color="subordinateAttendanceColor(subordinateAttendanceStatus(employee))"
-              variant="subtle"
-              :label="subordinateAttendanceLabel(subordinateAttendanceStatus(employee))"
-            />
-          </div>
-          <p class="mt-3 text-muted">
-            {{ employee.position }} - {{ employee.department }}
-            <span v-if="employee.unit !== '-'"> / {{ employee.unit }}</span>
-          </p>
-          <div
-            class="mt-3 flex items-start justify-between gap-8 rounded-lg border border-default/60 bg-elevated/35 px-3 py-2"
-          >
-            <div>
-              <p class="text-xs text-muted">Masuk</p>
-              <p class="mt-1 font-medium text-highlighted">{{ formatTime(employee.scan_in) }}</p>
-            </div>
-            <div class="text-right">
-              <p class="text-xs text-muted">Keluar</p>
-              <p class="mt-1 font-medium text-highlighted">{{ formatTime(employee.scan_out) }}</p>
-            </div>
-          </div>
-          <div
-            v-if="employee.status_actions?.length"
-            class="mt-3 flex flex-wrap items-center gap-2"
-          >
-            <template v-for="action in employee.status_actions" :key="action.key">
-              <UButton
-                v-if="action.type === 'edit_schedule'"
-                size="xs"
-                color="warning"
-                variant="soft"
-                icon="i-lucide-calendar-clock"
-                :label="action.label"
-                :to="scheduleActionRoute(action)"
-              />
-              <UButton
-                v-else-if="action.type === 'notify_hr_cancellation'"
-                size="xs"
-                color="warning"
-                variant="soft"
-                icon="i-lucide-send"
-                :label="action.label"
-                :loading="actingSubordinateAction === action.key"
-                @click="notifyHrCancellation(action)"
-              />
-            </template>
-          </div>
-        </div>
-      </div>
-    </UCard>
 
     <div
       v-if="selectedSubordinateAction"
@@ -931,184 +1086,339 @@ onMounted(loadDashboard)
       </UCard>
     </div>
 
-    <UCard
-      v-if="isStaff && dashboard"
-      title="Kehadiran Minggu Ini"
-      :description="`${formatDate(dashboard.weekly_attendance.start_date)} - ${formatDate(dashboard.weekly_attendance.end_date)}. Total jam kerja sampai hari ini: ${dashboard.weekly_attendance.total_duration}.`"
-    >
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="text-left text-muted">
-            <tr>
-              <th class="p-3">Tanggal</th>
-              <th class="p-3">Status</th>
-              <th class="p-3">Masuk</th>
-              <th class="p-3">Keluar</th>
-              <th class="p-3">Durasi</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="day in dashboard.weekly_attendance.days"
-              :key="day.date"
-              class="border-t border-default"
-            >
-              <td class="p-3 font-medium text-highlighted">{{ formatDate(day.date) }}</td>
-              <td class="p-3">
-                <UBadge
-                  :color="weeklyAttendanceColor(day.status)"
-                  variant="subtle"
-                  :label="weeklyAttendanceLabel(day.status)"
-                />
-              </td>
-              <td class="p-3">{{ formatTime(day.scan_in) }}</td>
-              <td class="p-3">{{ formatTime(day.scan_out) }}</td>
-              <td class="p-3">{{ day.duration }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </UCard>
-
-    <UCard
-      v-if="isStaff && dashboard && dashboard.has_subordinates"
-      :title="`Approval Bawahan (${dashboard.pending_subordinate_approvals.length})`"
-      description="Pengajuan bawahan langsung yang menunggu keputusan Anda."
-    >
-      <div v-if="dashboard.pending_subordinate_approvals.length" class="space-y-3">
-        <div
-          v-for="item in dashboard.pending_subordinate_approvals"
-          :key="`${item.type}-${item.id}`"
-          class="flex flex-col justify-between gap-3 rounded-xl border border-default p-4 text-sm sm:flex-row sm:items-center"
-        >
+    <div v-if="isHr && hrDashboard" class="space-y-5">
+      <!-- Warning Unmapped PIN -->
+      <div
+        v-if="hrDashboard.attendance.unmapped_pin_count"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+      >
+        <div class="flex items-start gap-2.5">
+          <UIcon name="i-lucide-alert-triangle" class="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <div>
-            <div class="flex items-center gap-2">
-              <UBadge color="primary" variant="subtle" :label="approvalTypeLabel(item.type)" />
-              <p class="font-medium text-highlighted">{{ item.employee_name }}</p>
-            </div>
-            <p class="mt-2 text-muted">
-              {{ item.label }} - {{ formatDate(item.start_date) }}
-              <span v-if="item.end_date">s.d. {{ formatDate(item.end_date) }}</span>
+            <p class="font-semibold">Pemetaan PIN absensi belum lengkap</p>
+            <p class="mt-0.5 text-xs opacity-90">
+              {{ hrDashboard.attendance.unmapped_pin_count }} PIN yang scan hari ini belum terhubung
+              ke data karyawan sehingga belum dihitung dalam angka Hadir Hari Ini.
             </p>
           </div>
-          <UButton to="/staff/approvals" label="Proses Approval" size="sm" variant="soft" />
         </div>
+        <RouterLink to="/employees" class="ess-secondary-btn py-1.5 text-xs">
+          Periksa Karyawan
+        </RouterLink>
       </div>
-      <div v-else class="flex flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <p class="text-sm text-muted">Tidak ada pengajuan yang menunggu approval Anda.</p>
-        <UButton to="/staff/approvals" label="Buka Riwayat Approval" size="sm" variant="soft" />
-      </div>
-    </UCard>
 
-    <div v-if="isHr && hrDashboard" class="space-y-4">
-      <div class="grid gap-4 sm:grid-cols-2">
-        <StatCard
-          v-for="statistic in hrPrimaryStatistics"
-          :key="statistic.title"
-          v-bind="statistic"
-          @click="openDailyStatus(statistic.modalType)"
-        />
-
-        <UCard
-          class="h-full"
-          :title="`Lembur Hari Ini (${hrDashboard.overtime_today.length})`"
-          description="Karyawan dengan pengajuan lembur aktif hari ini."
+      <!-- Row 1: 3 Headline Operational KPIs -->
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <RouterLink
+          :to="{ name: 'employees', query: { status: 'AKTIF' } }"
+          class="ess-card group flex flex-col justify-between p-5 transition hover:border-blue-300 dark:hover:border-blue-500/40"
         >
-          <div class="max-h-56 space-y-3 overflow-y-auto">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Karyawan Aktif</span>
+            <span class="flex size-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
+              <UIcon name="i-lucide-users" class="size-4" />
+            </span>
+          </div>
+          <div class="mt-3 flex items-baseline justify-between gap-2">
+            <strong class="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              {{ Number(hrDashboard.summary.active_employees || 0).toLocaleString('id-ID') }}
+            </strong>
+            <span class="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400">
+              Lihat daftar
+              <UIcon name="i-lucide-arrow-up-right" class="size-3.5 transition group-hover:translate-x-0.5" />
+            </span>
+          </div>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+            Total karyawan dengan status aktif di sistem.
+          </p>
+        </RouterLink>
+
+        <RouterLink
+          :to="{
+            name: 'attendance',
+            query: { start_date: hrDashboard.as_of_date, end_date: hrDashboard.as_of_date },
+          }"
+          class="ess-card group flex flex-col justify-between p-5 transition hover:border-emerald-300 dark:hover:border-emerald-500/40"
+        >
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Hadir Hari Ini</span>
+            <span class="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+              <UIcon name="i-lucide-user-check" class="size-4" />
+            </span>
+          </div>
+          <div class="mt-3 flex items-baseline justify-between gap-2">
+            <strong class="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              {{ Number(hrDashboard.summary.attendance_today || 0).toLocaleString('id-ID') }}
+            </strong>
+            <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+              {{
+                hrDashboard.summary.active_employees
+                  ? Math.round((hrDashboard.summary.attendance_today / hrDashboard.summary.active_employees) * 100)
+                  : 0
+              }}% hadir
+            </span>
+          </div>
+          <div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
             <div
-              v-for="item in hrDashboard.overtime_today"
-              :key="item.id"
-              class="rounded-lg border border-default p-3 text-sm"
+              class="h-full rounded-full bg-emerald-600 transition-all"
+              :style="{
+                width: `${
+                  hrDashboard.summary.active_employees
+                    ? Math.min(100, Math.round((hrDashboard.summary.attendance_today / hrDashboard.summary.active_employees) * 100))
+                    : 0
+                }%`,
+              }"
+            />
+          </div>
+        </RouterLink>
+
+        <RouterLink
+          :to="{ name: 'hr-contracts', query: { status: 'expiring_60_days' } }"
+          class="ess-card group flex flex-col justify-between p-5 transition hover:border-amber-300 dark:hover:border-amber-500/40"
+        >
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Kontrak Akan Habis</span>
+            <span class="flex size-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
+              <UIcon name="i-lucide-file-clock" class="size-4" />
+            </span>
+          </div>
+          <div class="mt-3 flex items-baseline justify-between gap-2">
+            <strong
+              class="text-3xl font-bold tracking-tight"
+              :class="
+                hrDashboard.summary.expiring_contracts
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-slate-900 dark:text-slate-100'
+              "
             >
-              <div class="flex items-start justify-between gap-2">
-                <p class="font-medium text-highlighted">{{ item.name }}</p>
+              {{ Number(hrDashboard.summary.expiring_contracts || 0).toLocaleString('id-ID') }}
+            </strong>
+            <span class="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+              Tinjau kontrak
+              <UIcon name="i-lucide-arrow-up-right" class="size-3.5 transition group-hover:translate-x-0.5" />
+            </span>
+          </div>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+            Berakhir dalam 60 hari ke depan.
+          </p>
+        </RouterLink>
+      </div>
+
+      <!-- Row 2: Ketidakhadiran Hari Ini (4 Interactive Status Cards) -->
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <button
+          v-for="item in [
+            { key: 'leave', label: 'Cuti Hari Ini', value: hrDashboard.summary.leave_today, icon: 'i-lucide-calendar-off', tone: 'text-amber-600 bg-amber-50 dark:bg-amber-500/15 dark:text-amber-300' },
+            { key: 'ph', label: 'PH Hari Ini', value: hrDashboard.summary.public_holiday_today, icon: 'i-lucide-calendar-heart', tone: 'text-sky-600 bg-sky-50 dark:bg-sky-500/15 dark:text-sky-300' },
+            { key: 'permission', label: 'Izin Hari Ini', value: hrDashboard.summary.permission_today, icon: 'i-lucide-file-check-2', tone: 'text-slate-600 bg-slate-100 dark:bg-slate-800 dark:text-slate-300' },
+            { key: 'sick', label: 'Sakit Hari Ini', value: hrDashboard.summary.sick_today, icon: 'i-lucide-heart-pulse', tone: 'text-rose-600 bg-rose-50 dark:bg-rose-500/15 dark:text-rose-300' },
+          ]"
+          :key="item.key"
+          type="button"
+          class="ess-card flex items-center justify-between gap-3 p-4 text-left transition hover:border-blue-300 dark:hover:border-blue-500/40"
+          @click="openDailyStatus(item.key)"
+        >
+          <div class="flex items-center gap-3">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl" :class="item.tone">
+              <UIcon :name="item.icon" class="size-4" />
+            </span>
+            <div>
+              <p class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ item.label }}</p>
+              <p class="mt-0.5 text-xl font-bold text-slate-900 dark:text-slate-100">{{ item.value || 0 }}</p>
+            </div>
+          </div>
+          <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-slate-400" />
+        </button>
+      </div>
+
+      <!-- Row 3: 12-Col Operational Workspace -->
+      <div class="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <!-- Left (7 cols): Kehadiran per Departemen -->
+        <article class="ess-card p-5 xl:col-span-7">
+          <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-4 dark:border-slate-800">
+            <div>
+              <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
+                Kehadiran per Departemen
+              </h2>
+              <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Klik departemen untuk melihat daftar karyawan dan jam scan hari ini.
+              </p>
+            </div>
+            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              {{ hrDashboard.attendance.by_department.length }} departemen
+            </span>
+          </div>
+
+          <div v-if="hrDashboard.attendance.by_department.length" class="mt-4 space-y-2">
+            <button
+              v-for="department in hrDashboard.attendance.by_department"
+              :key="department.department"
+              type="button"
+              class="grid w-full grid-cols-[1fr_90px_auto] items-center gap-3 rounded-xl border border-slate-200/80 px-3.5 py-2.5 text-left transition hover:border-blue-300 hover:bg-slate-50 sm:grid-cols-[180px_1fr_76px_auto] dark:border-slate-800 dark:hover:border-blue-500/40 dark:hover:bg-slate-800/40"
+              @click="openAttendanceDepartment(department)"
+            >
+              <span class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {{ department.department }}
+              </span>
+              <div class="hidden h-2 w-full overflow-hidden rounded-full bg-slate-100 sm:block dark:bg-slate-800">
+                <div
+                  class="h-full rounded-full bg-blue-600"
+                  :style="{
+                    width: `${
+                      Math.max(
+                        6,
+                        Math.round(
+                          (department.total /
+                            Math.max(1, ...hrDashboard.attendance.by_department.map((d) => d.total))) *
+                            100,
+                        ),
+                      )
+                    }%`,
+                  }"
+                />
+              </div>
+              <span class="text-right text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                {{ department.total }} hadir
+              </span>
+              <UIcon name="i-lucide-chevron-right" class="size-4 text-slate-400" />
+            </button>
+          </div>
+          <p v-else class="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            Belum ada kehadiran yang terhubung ke data karyawan hari ini.
+          </p>
+        </article>
+
+        <!-- Right (5 cols): Lembur Hari Ini + Akses Cepat HR -->
+        <div class="space-y-5 xl:col-span-5">
+          <article class="ess-card p-5">
+            <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-4 dark:border-slate-800">
+              <div>
+                <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
+                  Lembur Hari Ini
+                </h2>
+                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Karyawan dengan pengajuan lembur aktif hari ini.
+                </p>
+              </div>
+              <span class="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                {{ hrDashboard.overtime_today.length }} orang
+              </span>
+            </div>
+
+            <div v-if="hrDashboard.overtime_today.length" class="mt-3 max-h-72 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+              <div
+                v-for="item in hrDashboard.overtime_today"
+                :key="item.id"
+                class="flex items-start justify-between gap-3 py-3"
+              >
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {{ item.name }}
+                  </p>
+                  <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ item.department }}</p>
+                  <p class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400">
+                    <UIcon name="i-lucide-clock" class="size-3" />
+                    {{ formatTime(item.start_time) }} - {{ formatTime(item.end_time) }}
+                  </p>
+                </div>
                 <UBadge
                   :color="statusColor(item.status)"
-                  variant="subtle"
+                  variant="soft"
+                  size="xs"
                   :label="statusLabel(item.status)"
                 />
               </div>
-              <p class="mt-1 text-muted">{{ item.department }}</p>
-              <p class="mt-2 text-muted">
-                {{ formatTime(item.start_time) }} - {{ formatTime(item.end_time) }}
-              </p>
             </div>
-            <p v-if="!hrDashboard.overtime_today.length" class="py-3 text-sm text-muted">
-              Tidak ada lembur hari ini.
-            </p>
-          </div>
-        </UCard>
+            <div v-else class="flex flex-col items-center justify-center gap-1.5 py-8 text-center">
+              <UIcon name="i-lucide-clock-3" class="size-6 text-slate-300 dark:text-slate-600" />
+              <p class="text-sm font-medium text-slate-600 dark:text-slate-300">Tidak ada lembur hari ini</p>
+            </div>
+          </article>
+
+          <article class="ess-card p-5">
+            <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">Akses Cepat HR</h2>
+            <div class="mt-3 grid grid-cols-2 gap-2.5">
+              <RouterLink
+                to="/hr/attendance-corrections"
+                class="flex items-center gap-2.5 rounded-xl border border-slate-200/80 p-3 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:border-blue-500/40 dark:hover:bg-slate-800/40"
+              >
+                <UIcon name="i-lucide-pencil-line" class="size-4 text-blue-600 dark:text-blue-400" />
+                <span>Koreksi Absensi</span>
+              </RouterLink>
+              <RouterLink
+                to="/hr/attendance/minimum-monitoring"
+                class="flex items-center gap-2.5 rounded-xl border border-slate-200/80 p-3 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:border-blue-500/40 dark:hover:bg-slate-800/40"
+              >
+                <UIcon name="i-lucide-clipboard-check" class="size-4 text-emerald-600 dark:text-emerald-400" />
+                <span>Minimum Hadir</span>
+              </RouterLink>
+              <RouterLink
+                to="/hr/recruitment/dashboard"
+                class="flex items-center gap-2.5 rounded-xl border border-slate-200/80 p-3 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:border-blue-500/40 dark:hover:bg-slate-800/40"
+              >
+                <UIcon name="i-lucide-user-search" class="size-4 text-indigo-600 dark:text-indigo-400" />
+                <span>Recruitment</span>
+              </RouterLink>
+              <RouterLink
+                to="/payroll"
+                class="flex items-center gap-2.5 rounded-xl border border-slate-200/80 p-3 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:border-blue-500/40 dark:hover:bg-slate-800/40"
+              >
+                <UIcon name="i-lucide-wallet-cards" class="size-4 text-amber-600 dark:text-amber-400" />
+                <span>Payroll</span>
+              </RouterLink>
+            </div>
+          </article>
+        </div>
       </div>
 
-      <UAlert
-        v-if="hrDashboard.attendance.unmapped_pin_count"
-        color="warning"
-        variant="subtle"
-        title="Pemetaan PIN absensi belum lengkap"
-        :description="`${hrDashboard.attendance.unmapped_pin_count} PIN yang scan hari ini belum terhubung ke data karyawan dan belum dihitung dalam kartu Hadir Hari Ini. Hubungkan PIN agar kehadirannya masuk ringkasan.`"
-      />
-
-      <UCard
-        title="Hadir per Departemen"
-        description="Klik departemen untuk melihat karyawan yang hadir."
-      >
-        <div class="space-y-3">
-          <button
-            v-for="department in hrDashboard.attendance.by_department"
-            :key="department.department"
-            type="button"
-            class="flex w-full items-center justify-between rounded-lg border border-default px-3 py-2 text-left transition hover:border-primary/50 hover:bg-elevated/50"
-            @click="openAttendanceDepartment(department)"
-          >
-            <span class="text-sm text-highlighted">{{ department.department }}</span>
-            <UBadge color="success" variant="subtle" :label="`${department.total} orang`" />
-          </button>
-          <p v-if="!hrDashboard.attendance.by_department.length" class="py-4 text-sm text-muted">
-            Belum ada kehadiran yang terhubung ke data karyawan.
-          </p>
-        </div>
-      </UCard>
-
+      <!-- Modal Kehadiran Departemen -->
       <div
         v-if="selectedAttendanceDepartment"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+        class="ess-modal-backdrop"
         role="dialog"
         aria-modal="true"
         :aria-label="`Karyawan hadir departemen ${selectedAttendanceDepartment.department}`"
       >
         <button
           type="button"
-          class="absolute inset-0 bg-slate-950/60"
+          class="absolute inset-0"
           aria-label="Tutup detail kehadiran departemen"
           @click="closeAttendanceDepartment"
-        ></button>
-        <UCard class="relative max-h-[80vh] w-full overflow-hidden lg:w-2/3">
-          <div class="mb-4 flex items-start justify-between gap-4">
+        />
+        <div class="ess-modal-panel relative flex max-h-[82vh] w-full max-w-3xl flex-col overflow-hidden">
+          <div class="mb-4 flex items-start justify-between gap-4 border-b border-slate-200 pb-3 dark:border-slate-800">
             <div>
-              <h3 class="text-lg font-semibold text-highlighted">
+              <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
                 Kehadiran {{ selectedAttendanceDepartment.department }}
               </h3>
-              <p class="mt-1 text-sm text-muted">
+              <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 {{ selectedAttendanceDepartment.total }} karyawan hadir hari ini.
               </p>
             </div>
             <UButton
               color="neutral"
               variant="ghost"
+              size="sm"
               icon="i-lucide-x"
               aria-label="Tutup"
               @click="closeAttendanceDepartment"
             />
           </div>
-          <input
-            v-model="attendanceSearch"
-            type="search"
-            placeholder="Cari nama, NIK, posisi, atau departemen..."
-            class="mb-4 w-full rounded-lg border border-default bg-default p-2.5 text-highlighted"
-          />
-          <div class="max-h-[60vh] overflow-y-auto">
-            <table class="w-full text-sm">
-              <thead class="sticky top-0 bg-default text-left text-muted">
+          <div class="relative mb-3">
+            <UIcon
+              name="i-lucide-search"
+              class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              v-model="attendanceSearch"
+              type="search"
+              placeholder="Cari nama, NIK, posisi, atau departemen..."
+              class="ess-input pl-9"
+            />
+          </div>
+          <div class="max-h-[58vh] overflow-y-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="sticky top-0 border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
                 <tr>
                   <th class="p-3">Karyawan</th>
                   <th class="p-3">Posisi</th>
@@ -1116,67 +1426,71 @@ onMounted(loadDashboard)
                   <th class="p-3">Pulang</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr
-                  v-for="employee in displayedAttendanceEmployees"
-                  :key="employee.nik"
-                  class="border-t border-default"
-                >
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                <tr v-for="employee in displayedAttendanceEmployees" :key="employee.nik">
                   <td class="p-3">
-                    <p class="font-medium text-highlighted">{{ employee.name }}</p>
-                    <p class="text-xs text-muted">{{ employee.nik }}</p>
+                    <p class="font-semibold text-slate-900 dark:text-slate-100">{{ employee.name }}</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">{{ employee.nik }}</p>
                   </td>
-                  <td class="p-3">{{ employee.position }}</td>
-                  <td class="p-3">{{ formatTime(employee.scan_in) }}</td>
-                  <td class="p-3">{{ formatTime(employee.scan_out) }}</td>
+                  <td class="p-3 text-slate-600 dark:text-slate-300">{{ employee.position }}</td>
+                  <td class="p-3 font-medium text-slate-900 dark:text-slate-100">{{ formatTime(employee.scan_in) }}</td>
+                  <td class="p-3 text-slate-600 dark:text-slate-300">{{ formatTime(employee.scan_out) }}</td>
                 </tr>
                 <tr v-if="!displayedAttendanceEmployees.length">
-                  <td colspan="4" class="p-6 text-center text-muted">Karyawan tidak ditemukan.</td>
+                  <td colspan="4" class="p-6 text-center text-sm text-slate-500">Karyawan tidak ditemukan.</td>
                 </tr>
               </tbody>
             </table>
           </div>
-        </UCard>
+        </div>
       </div>
 
+      <!-- Modal Status Harian (Cuti / PH / Izin / Sakit) -->
       <div
         v-if="dailyStatusModal"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+        class="ess-modal-backdrop"
         role="dialog"
         aria-modal="true"
         :aria-label="dailyStatusModal.title"
       >
         <button
           type="button"
-          class="absolute inset-0 bg-slate-950/60"
+          class="absolute inset-0"
           aria-label="Tutup detail status hari ini"
           @click="closeDailyStatus"
-        ></button>
-        <UCard class="relative max-h-[80vh] w-full overflow-hidden lg:w-2/3">
-          <div class="mb-4 flex items-start justify-between gap-4">
+        />
+        <div class="ess-modal-panel relative flex max-h-[82vh] w-full max-w-3xl flex-col overflow-hidden">
+          <div class="mb-4 flex items-start justify-between gap-4 border-b border-slate-200 pb-3 dark:border-slate-800">
             <div>
-              <h3 class="text-lg font-semibold text-highlighted">{{ dailyStatusModal.title }}</h3>
-              <p class="mt-1 text-sm text-muted">
+              <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ dailyStatusModal.title }}</h3>
+              <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 {{ dailyStatusModal.records.length }} karyawan tercatat hari ini.
               </p>
             </div>
             <UButton
               color="neutral"
               variant="ghost"
+              size="sm"
               icon="i-lucide-x"
               aria-label="Tutup"
               @click="closeDailyStatus"
             />
           </div>
-          <input
-            v-model="dailyStatusSearch"
-            type="search"
-            placeholder="Cari nama, NIK, posisi, atau departemen..."
-            class="mb-4 w-full rounded-lg border border-default bg-default p-2.5 text-highlighted"
-          />
-          <div class="max-h-[60vh] overflow-y-auto">
-            <table class="w-full text-sm">
-              <thead class="sticky top-0 bg-default text-left text-muted">
+          <div class="relative mb-3">
+            <UIcon
+              name="i-lucide-search"
+              class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              v-model="dailyStatusSearch"
+              type="search"
+              placeholder="Cari nama, NIK, posisi, atau departemen..."
+              class="ess-input pl-9"
+            />
+          </div>
+          <div class="max-h-[58vh] overflow-y-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="sticky top-0 border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
                 <tr>
                   <th class="p-3">Karyawan</th>
                   <th class="p-3">Departemen</th>
@@ -1184,29 +1498,25 @@ onMounted(loadDashboard)
                   <th class="p-3">Keterangan</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr
-                  v-for="record in displayedDailyStatusRecords"
-                  :key="record.nik"
-                  class="border-t border-default"
-                >
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                <tr v-for="record in displayedDailyStatusRecords" :key="record.nik">
                   <td class="p-3">
-                    <p class="font-medium text-highlighted">{{ record.name }}</p>
-                    <p class="text-xs text-muted">{{ record.nik }}</p>
+                    <p class="font-semibold text-slate-900 dark:text-slate-100">{{ record.name }}</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">{{ record.nik }}</p>
                   </td>
-                  <td class="p-3">{{ record.department }}</td>
-                  <td class="p-3">{{ record.position }}</td>
-                  <td class="p-3">{{ dailyStatusDetail(record) }}</td>
+                  <td class="p-3 text-slate-600 dark:text-slate-300">{{ record.department }}</td>
+                  <td class="p-3 text-slate-600 dark:text-slate-300">{{ record.position }}</td>
+                  <td class="p-3 text-slate-700 dark:text-slate-200">{{ dailyStatusDetail(record) }}</td>
                 </tr>
                 <tr v-if="!displayedDailyStatusRecords.length">
-                  <td colspan="4" class="p-6 text-center text-muted">
+                  <td colspan="4" class="p-6 text-center text-sm text-slate-500">
                     {{ dailyStatusModal.empty }}
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
-        </UCard>
+        </div>
       </div>
     </div>
   </section>

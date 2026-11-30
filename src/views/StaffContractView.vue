@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import VuePdfEmbed from 'vue-pdf-embed'
 import { getStaffContractPdfPreview, getStaffContracts } from '../services/staffService'
-import { apiError } from '../utils/formatters'
+import { apiError, formatDate } from '../utils/formatters'
 import StaffContractCard from '../components/StaffContractCard.vue'
 
 const data = ref(null)
@@ -12,20 +12,21 @@ const tab = ref('mine')
 const preview = reactive({ open: false, url: '', filename: '', contractId: null })
 
 const activeContracts = computed(
-  () => data.value?.own_contracts.filter((item) => item.state === 'active') || [],
+  () => data.value?.own_contracts?.filter((item) => item.state === 'active') || [],
 )
 const historyContracts = computed(
-  () => data.value?.own_contracts.filter((item) => item.state !== 'active') || [],
+  () => data.value?.own_contracts?.filter((item) => item.state !== 'active') || [],
 )
+const teamContracts = computed(() => data.value?.team_contracts || [])
 
 function employeeInitials(name) {
-  return name
+  return String(name || '')
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((word) => word[0])
     .join('')
-    .toUpperCase()
+    .toUpperCase() || 'K'
 }
 
 function closePreview() {
@@ -70,87 +71,66 @@ onBeforeUnmount(closePreview)
 </script>
 
 <template>
-  <section class="recruitment-page space-y-5 p-4 sm:p-6 lg:p-8">
+  <section class="ess-page space-y-5">
+    <header class="ess-header">
+      <div>
+        <h2 class="ess-title">Kontrak Kerja</h2>
+        <p class="ess-subtitle">
+          Status kontrak aktif, riwayat perpanjangan Anda, dan kontrak aktif tim.
+        </p>
+      </div>
+      <button type="button" class="ess-secondary-btn" :disabled="loading" @click="load">
+        <UIcon name="i-lucide-refresh-cw" :class="['size-4 text-muted', loading && 'animate-spin']" />
+        <span>Perbarui</span>
+      </button>
+    </header>
+
     <AlertToastBridge :error="errorMessage" />
 
-    <UCard>
-      <h2 class="text-2xl font-semibold text-highlighted">Kontrak Kerja</h2>
-      <p class="mt-2 text-sm text-muted">
-        Lihat kontrak aktif, riwayat kontrak Anda, dan kontrak aktif bawahan langsung maupun tidak langsung.
-      </p>
-    </UCard>
-
-    <div
-      v-if="loading"
-      class="rounded-2xl border border-default bg-default py-20 text-center shadow-sm"
-    >
-      <UIcon name="i-lucide-loader-circle" class="mx-auto size-7 animate-spin text-primary" />
-      <p class="mt-3 text-sm text-muted">Memuat data kontrak...</p>
+    <div v-if="loading" class="ess-card px-5 py-14 text-center text-sm text-muted">
+      Memuat data kontrak...
     </div>
 
-    <div
-      v-else-if="data"
-      class="overflow-hidden rounded-2xl border border-default bg-default shadow-sm"
-    >
-      <div
-        class="flex flex-col gap-4 border-b border-default px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
-      >
-        <div class="inline-flex w-fit rounded-xl bg-elevated p-1">
-          <button
-            type="button"
-            class="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition"
-            :class="
-              tab === 'mine'
-                ? 'bg-default text-primary shadow-sm'
-                : 'text-muted hover:text-highlighted'
-            "
-            @click="tab = 'mine'"
-          >
-            <UIcon name="i-lucide-user-round" class="size-4" />
-            Kontrak Saya
-          </button>
-          <button
-            type="button"
-            class="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition"
-            :class="
-              tab === 'team'
-                ? 'bg-default text-primary shadow-sm'
-                : 'text-muted hover:text-highlighted'
-            "
-            @click="tab = 'team'"
-          >
-            <UIcon name="i-lucide-users-round" class="size-4" />
-            Kontrak Tim
-            <span class="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] text-primary">{{
-              data.team_contracts.length
-            }}</span>
-          </button>
+    <template v-else-if="data">
+      <!-- 3-Column Summary Strip -->
+      <div class="ess-balance-strip">
+        <div class="ess-balance-cell">
+          <p class="ess-balance-value ess-balance-value--brand">{{ activeContracts.length }}</p>
+          <p class="ess-balance-label">Kontrak Aktif</p>
         </div>
-        <UButton
-          icon="i-lucide-refresh-cw"
-          label="Perbarui Data"
-          color="neutral"
-          variant="ghost"
-          :loading="loading"
-          @click="load"
-        />
+        <div class="ess-balance-cell">
+          <p class="ess-balance-value">{{ historyContracts.length }}</p>
+          <p class="ess-balance-label">Riwayat</p>
+        </div>
+        <div class="ess-balance-cell">
+          <p class="ess-balance-value">{{ teamContracts.length }}</p>
+          <p class="ess-balance-label">Kontrak Tim</p>
+        </div>
       </div>
 
-      <div v-if="tab === 'mine'" class="space-y-8 p-5 sm:p-6 lg:p-8">
-        <section>
-          <div class="mb-4 flex items-center gap-3">
-            <span
-              class="flex size-9 items-center justify-center rounded-xl bg-success/10 text-success"
-            >
-              <UIcon name="i-lucide-badge-check" class="size-5" />
-            </span>
-            <div>
-              <h2 class="font-semibold text-highlighted">Kontrak yang Sedang Aktif</h2>
-              <p class="text-xs text-muted">Status masa kerja Anda saat ini</p>
-            </div>
-          </div>
+      <!-- Tab Chips -->
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          :class="['ess-chip', tab === 'mine' && 'ess-chip--active']"
+          @click="tab = 'mine'"
+        >
+          Kontrak Saya
+        </button>
+        <button
+          type="button"
+          :class="['ess-chip', tab === 'team' && 'ess-chip--active']"
+          @click="tab = 'team'"
+        >
+          Kontrak Tim ({{ teamContracts.length }})
+        </button>
+      </div>
 
-          <div class="space-y-3">
+      <!-- Tab: Kontrak Saya -->
+      <div v-if="tab === 'mine'" class="space-y-6">
+        <section>
+          <h3 class="mb-3 text-sm font-bold text-highlighted">Kontrak Aktif</h3>
+          <div v-if="activeContracts.length" class="space-y-3">
             <StaffContractCard
               v-for="contract in activeContracts"
               :key="contract.id"
@@ -159,135 +139,131 @@ onBeforeUnmount(closePreview)
               featured
               @preview="openPreview"
             />
-            <div
-              v-if="!activeContracts.length"
-              class="rounded-2xl border border-dashed border-default py-10 text-center"
-            >
-              <UIcon name="i-lucide-file-x" class="mx-auto size-7 text-dimmed" />
-              <p class="mt-2 text-sm text-muted">Tidak ada kontrak aktif saat ini.</p>
-            </div>
+          </div>
+          <div v-else class="ess-card px-5 py-10 text-center text-sm text-muted">
+            Tidak ada kontrak aktif saat ini.
           </div>
         </section>
 
         <section>
-          <div class="mb-4 flex items-center gap-3">
-            <span class="flex size-9 items-center justify-center rounded-xl bg-elevated text-muted">
-              <UIcon name="i-lucide-history" class="size-5" />
-            </span>
-            <div>
-              <h2 class="font-semibold text-highlighted">Riwayat Kontrak</h2>
-              <p class="text-xs text-muted">Urutan kontrak dan perpanjangan sebelumnya</p>
-            </div>
+          <h3 class="mb-3 text-sm font-bold text-highlighted">Riwayat Kontrak</h3>
+          <div v-if="historyContracts.length" class="ess-grouped-list">
+            <StaffContractCard
+              v-for="contract in historyContracts"
+              :key="contract.id"
+              :contract="contract"
+              :loading="preview.contractId === contract.id"
+              @preview="openPreview"
+            />
           </div>
-
-          <div
-            v-if="historyContracts.length"
-            class="relative space-y-4 pl-6 before:absolute before:bottom-6 before:left-[7px] before:top-6 before:w-px before:bg-default"
-          >
-            <div v-for="contract in historyContracts" :key="contract.id" class="relative">
-              <span
-                class="absolute -left-6 top-6 size-[15px] rounded-full border-4 border-default bg-muted"
-              ></span>
-              <StaffContractCard
-                :contract="contract"
-                :loading="preview.contractId === contract.id"
-                @preview="openPreview"
-              />
-            </div>
-          </div>
-          <div
-            v-else
-            class="rounded-2xl border border-dashed border-default py-10 text-center text-sm text-muted"
-          >
-            Belum ada riwayat kontrak.
+          <div v-else class="ess-card px-5 py-10 text-center text-sm text-muted">
+            Belum ada riwayat kontrak sebelumnya.
           </div>
         </section>
       </div>
 
-      <div v-else class="p-5 sm:p-6 lg:p-8">
-        <div class="mb-5">
-          <h2 class="font-semibold text-highlighted">Kontrak Aktif Bawahan Langsung</h2>
-          <p class="mt-1 text-sm text-muted">
-            Data ditampilkan hanya untuk bawahan dengan kontrak yang masih aktif.
-          </p>
-        </div>
-
-        <div class="grid gap-4 xl:grid-cols-2">
+      <!-- Tab: Kontrak Tim -->
+      <div v-else>
+        <h3 class="mb-3 text-sm font-bold text-highlighted">Kontrak Aktif Tim</h3>
+        <div v-if="teamContracts.length" class="grid gap-3.5 lg:grid-cols-2">
           <article
-            v-for="item in data.team_contracts"
+            v-for="item in teamContracts"
             :key="item.employee.nik"
-            class="overflow-hidden rounded-2xl border border-default bg-elevated/30"
+            class="ess-card p-4 sm:p-5"
           >
-            <div class="flex items-center gap-3 border-b border-default px-5 py-4">
-              <span
-                class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 font-bold text-primary"
-              >
-                {{ employeeInitials(item.employee.name) }}
-              </span>
-              <div class="min-w-0 flex-1">
-                <h3 class="truncate font-semibold text-highlighted">{{ item.employee.name }}</h3>
-                <p class="mt-0.5 truncate text-xs text-muted">
-                  {{ item.employee.nik }} · {{ item.employee.position || '-' }}
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex min-w-0 items-center gap-3">
+                <div
+                  class="flex size-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
+                >
+                  {{ employeeInitials(item.employee.name) }}
+                </div>
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-bold text-highlighted">
+                    {{ item.employee.name }}
+                  </p>
+                  <p class="truncate text-xs text-muted">
+                    {{ item.employee.nik }} · {{ item.employee.position || '-' }}
+                  </p>
+                </div>
+              </div>
+              <UBadge label="Aktif" color="success" variant="subtle" size="sm" />
+            </div>
+
+            <div class="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-default pt-3">
+              <div>
+                <p class="text-xs font-semibold text-highlighted">
+                  {{ item.contract.contract_type }} (Kontrak ke-{{ item.contract.contract_number }})
+                </p>
+                <p class="mt-0.5 text-xs tabular-nums text-muted">
+                  {{ formatDate(item.contract.start_date) }} - {{ formatDate(item.contract.end_date) }}
+                  <span
+                    v-if="item.contract.remaining_days !== null"
+                    class="font-semibold text-emerald-700 dark:text-emerald-400"
+                  >
+                    · Sisa {{ item.contract.remaining_days }} hari
+                  </span>
                 </p>
               </div>
-              <UBadge label="Aktif" color="success" variant="subtle" />
-            </div>
-            <div class="p-4">
-              <StaffContractCard
-                :contract="item.contract"
-                :loading="preview.contractId === item.contract.id"
-                featured
-                @preview="openPreview"
-              />
+
+              <button
+                v-if="item.contract.has_document"
+                type="button"
+                class="ess-secondary-btn !min-h-8 !px-3 !text-xs"
+                :disabled="preview.contractId === item.contract.id"
+                @click="openPreview(item.contract)"
+              >
+                <UIcon
+                  :name="
+                    preview.contractId === item.contract.id
+                      ? 'i-lucide-loader-circle'
+                      : 'i-lucide-file-text'
+                  "
+                  :class="[
+                    'size-3.5 text-blue-700 dark:text-blue-400',
+                    preview.contractId === item.contract.id && 'animate-spin',
+                  ]"
+                />
+                <span>Lihat PDF</span>
+              </button>
+              <span v-else class="text-xs text-muted">Belum ada PDF</span>
             </div>
           </article>
-
-          <div
-            v-if="!data.team_contracts.length"
-            class="col-span-full rounded-2xl border border-dashed border-default py-14 text-center"
-          >
-            <UIcon name="i-lucide-users" class="mx-auto size-8 text-dimmed" />
-            <p class="mt-3 text-sm font-medium text-highlighted">Belum ada kontrak aktif tim</p>
-            <p class="mt-1 text-xs text-muted">
-              Kontrak aktif bawahan langsung maupun tidak langsung akan tampil di sini.
-            </p>
-          </div>
+        </div>
+        <div v-else class="ess-card px-5 py-12 text-center text-sm text-muted">
+          Belum ada kontrak aktif bawahan yang terdaftar.
         </div>
       </div>
-    </div>
+    </template>
 
+    <!-- PDF Preview Modal -->
     <div
       v-if="preview.open"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+      class="ess-modal-backdrop"
       role="dialog"
       aria-modal="true"
+      aria-label="Dokumen Kontrak"
+      @click.self="closePreview"
     >
-      <button
-        type="button"
-        class="absolute inset-0 bg-inverted/70 backdrop-blur-sm"
-        aria-label="Tutup dokumen"
-        @click="closePreview"
-      ></button>
-      <UCard class="relative h-[88vh] w-full overflow-hidden lg:w-3/4">
-        <div class="mb-4 flex items-center justify-between gap-4">
-          <div>
-            <h3 class="font-semibold text-highlighted">Dokumen Kontrak</h3>
-            <p class="text-sm text-muted">{{ preview.filename }}</p>
+      <div class="ess-modal-panel !max-w-4xl">
+        <div class="ess-modal-header">
+          <div class="min-w-0">
+            <h3 class="text-base font-bold text-highlighted">Dokumen Kontrak</h3>
+            <p class="truncate text-xs text-muted">{{ preview.filename }}</p>
           </div>
           <UButton
             icon="i-lucide-x"
             color="neutral"
             variant="ghost"
+            size="sm"
             aria-label="Tutup"
             @click="closePreview"
           />
         </div>
-        <div
-          class="h-[calc(88vh-6rem)] w-full rounded-lg border border-default bg-slate-100 overflow-y-auto p-4"
-        >
+        <div class="h-[75vh] w-full overflow-y-auto bg-slate-100 p-4 dark:bg-slate-900">
           <VuePdfEmbed :source="preview.url" />
         </div>
-      </UCard>
+      </div>
     </div>
   </section>
 </template>

@@ -164,86 +164,50 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="recruitment-page space-y-6 p-4 pb-12 sm:p-6 lg:p-8">
-    <!-- Header Page -->
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+  <div class="ess-page space-y-5">
+    <header class="ess-header">
       <div>
-        <h1 class="text-2xl font-bold tracking-tight text-highlighted">
-          Adjustment Saldo Cuti Tahunan
-        </h1>
-        <p class="text-sm text-muted mt-1">
-          Kelola penambahan reward atau pengurangan penyesuaian hak cuti tahunan karyawan
+        <h2 class="ess-title">Adjustment Saldo Cuti Tahunan</h2>
+        <p class="ess-subtitle">
+          Kelola penambahan reward atau pengurangan penyesuaian hak cuti tahunan karyawan.
         </p>
       </div>
+      <button type="button" class="ess-primary-btn" @click="openCreateModal">
+        <UIcon name="i-lucide-plus" class="size-4" />
+        <span>Buat Adjustment Cuti</span>
+      </button>
+    </header>
 
-      <div>
-        <UButton
-          color="primary"
-          class="cursor-pointer font-semibold"
-          @click="openCreateModal"
-        >
-          <template #leading>
-            <UIcon name="i-lucide-plus" class="size-4" />
-          </template>
-          Buat Adjustment Cuti
-        </UButton>
+    <div class="ess-balance-strip">
+      <div class="ess-balance-cell">
+        <p class="ess-balance-value ess-balance-value--brand">{{ kpi.total_adjustments }}</p>
+        <p class="ess-balance-label">Total Riwayat</p>
       </div>
-    </div>
-
-    <!-- KPI Summary Cards -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <UCard class="border border-default bg-[var(--ui-bg,#ffffff)] shadow-xs">
-        <div class="flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wider text-muted">Total Riwayat Adjustment</p>
-            <h3 class="mt-2 text-2xl font-bold text-highlighted">{{ kpi.total_adjustments }}</h3>
-          </div>
-          <div class="flex size-12 items-center justify-center rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
-            <UIcon name="i-lucide-calendar-days" class="size-6" />
-          </div>
-        </div>
-      </UCard>
-
-      <UCard class="border border-default bg-[var(--ui-bg,#ffffff)] shadow-xs">
-        <div class="flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wider text-muted">Total Hari Ditambahkan (+)</p>
-            <h3 class="mt-2 text-2xl font-bold text-emerald-600 dark:text-emerald-400">+{{ kpi.total_positive_days }} Hari</h3>
-          </div>
-          <div class="flex size-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-            <UIcon name="i-lucide-plus-circle" class="size-6" />
-          </div>
-        </div>
-      </UCard>
-
-      <UCard class="border border-default bg-[var(--ui-bg,#ffffff)] shadow-xs">
-        <div class="flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wider text-muted">Total Hari Dikurangi (-)</p>
-            <h3 class="mt-2 text-2xl font-bold text-rose-600 dark:text-rose-400">-{{ kpi.total_deducted_days }} Hari</h3>
-          </div>
-          <div class="flex size-12 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400">
-            <UIcon name="i-lucide-minus-circle" class="size-6" />
-          </div>
-        </div>
-      </UCard>
+      <div class="ess-balance-cell">
+        <p class="ess-balance-value text-emerald-700 dark:text-emerald-400">
+          +{{ kpi.total_positive_days }}
+        </p>
+        <p class="ess-balance-label">Hari Ditambahkan</p>
+      </div>
+      <div class="ess-balance-cell">
+        <p class="ess-balance-value text-rose-600 dark:text-rose-400">
+          -{{ kpi.total_deducted_days }}
+        </p>
+        <p class="ess-balance-label">Hari Dikurangi</p>
+      </div>
     </div>
 
     <!-- Filter & Table Card -->
-    <UCard class="border border-default bg-[var(--ui-bg,#ffffff)] shadow-xs overflow-hidden">
-      <!-- Search Filter Bar -->
-      <div class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between border-b border-default">
-        <div class="w-full sm:max-w-xs">
-          <UInput
-            v-model="search"
-            icon="i-lucide-search"
-            placeholder="Cari NIK, nama karyawan, alasan..."
-            class="w-full"
-          />
-        </div>
-
+    <UCard class="ess-card overflow-hidden">
+      <div class="flex flex-col gap-3 border-b border-default pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <input
+          v-model="search"
+          type="search"
+          placeholder="Cari NIK, nama karyawan, alasan..."
+          class="ess-input w-full sm:max-w-xs"
+        />
         <div class="text-xs text-muted">
-          Total: <span class="font-semibold text-highlighted">{{ meta.total }} data</span>
+          Total: <strong class="text-highlighted">{{ meta.total }}</strong> data
         </div>
       </div>
 

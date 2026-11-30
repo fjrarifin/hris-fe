@@ -574,20 +574,16 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- Header Section -->
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+  <div class="ess-page space-y-5">
+    <header class="ess-header">
       <div>
-        <div class="flex items-center gap-2.5">
-          <h1 class="text-2xl font-bold tracking-tight text-highlighted">
-            Nova Knowledge Hub
-          </h1>
-          <UBadge color="primary" variant="subtle" size="sm" class="font-semibold">
-            Agent HRIS AI
-          </UBadge>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="ess-title">Nova Knowledge Hub</h2>
+          <UBadge color="primary" variant="subtle" size="sm" label="Agent HRIS AI" />
         </div>
-        <p class="mt-1 text-sm text-muted">
-          Pusat kendali pengetahuan, SOP resmi, FAQ deterministik, dan memori percakapan asisten HRIS Nova.
+        <p class="ess-subtitle">
+          Pusat kendali pengetahuan, SOP resmi, FAQ deterministik, dan memori percakapan asisten
+          HRIS Nova.
         </p>
       </div>
 
@@ -629,7 +625,7 @@ onMounted(() => {
           Tambah FAQ Baru
         </UButton>
       </div>
-    </div>
+    </header>
 
     <!-- Navigation Tabs -->
     <div class="flex border-b border-default overflow-x-auto">

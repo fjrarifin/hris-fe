@@ -211,36 +211,35 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="space-y-6">
-    <!-- Header Title -->
-    <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+  <section class="ess-page space-y-5">
+    <header class="ess-header">
       <div>
-        <h2 class="text-2xl font-semibold text-highlighted">Manajemen Mesin & Biometrik Fingerspot</h2>
-        <p class="mt-1 text-sm text-muted">
-          Pusat kendali integrasi biometrik & mesin absensi Fingerspot untuk IT Administrator.
+        <h2 class="ess-title">Mesin &amp; Biometrik Fingerspot</h2>
+        <p class="ess-subtitle">
+          Pusat kendali integrasi biometrik &amp; mesin absensi Fingerspot untuk IT Administrator.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <UButton
+        <button
           type="button"
-          icon="i-lucide-arrow-down-left"
-          label="Tarik Semua Biometrik"
-          color="primary"
-          variant="solid"
-          :loading="actionLoading"
+          class="ess-primary-btn"
+          :disabled="actionLoading"
           @click="handlePullAll()"
-        />
-        <UButton
+        >
+          <UIcon name="i-lucide-arrow-down-left" class="size-4" />
+          <span>Tarik Semua Biometrik</span>
+        </button>
+        <button
           type="button"
-          icon="i-lucide-arrow-up-right"
-          label="Kirim Semua Data & Biometrik"
-          color="emerald"
-          variant="solid"
-          :loading="actionLoading"
+          class="ess-secondary-btn"
+          :disabled="actionLoading"
           @click="handleSendAll()"
-        />
+        >
+          <UIcon name="i-lucide-arrow-up-right" class="size-4 text-emerald-600 dark:text-emerald-400" />
+          <span>Kirim Semua Data &amp; Biometrik</span>
+        </button>
       </div>
-    </div>
+    </header>
 
     <AlertToastBridge :message="message" :error="errorMessage" />
 

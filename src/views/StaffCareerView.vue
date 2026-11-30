@@ -25,7 +25,7 @@ const filteredTimeline = computed(() => {
 function eventIcon(type) {
   switch (type) {
     case 'join':
-      return 'i-lucide-sparkles'
+      return 'i-lucide-flag'
     case 'contract':
       return 'i-lucide-file-signature'
     case 'mutation':
@@ -53,70 +53,99 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="recruitment-page space-y-6 p-4 sm:p-6 lg:p-8">
+  <section class="ess-page space-y-5">
     <AlertToastBridge :error="errorMessage" />
 
-    <UCard>
-      <h2 class="text-2xl font-semibold text-highlighted">Riwayat Karir Saya</h2>
-      <p class="mt-2 text-sm text-muted">
-        Linimasa perjalanan karir Anda di perusahaan, mulai dari bergabung, kontrak kerja, perubahan jabatan, hingga evaluasi kinerja.
-      </p>
-    </UCard>
+    <!-- Header -->
+    <header class="ess-header !mb-0">
+      <div>
+        <h1 class="ess-title">Riwayat Karir</h1>
+        <p class="ess-subtitle">
+          Linimasa perjalanan karir Anda mulai dari bergabung, kontrak kerja, perubahan jabatan,
+          hingga evaluasi KPI.
+        </p>
+      </div>
+    </header>
 
-    <div
-      v-if="loading"
-      class="rounded-xl border border-default bg-default py-20 text-center"
-    >
-      <UIcon name="i-lucide-loader-circle" class="mx-auto size-7 animate-spin text-primary" />
-      <p class="mt-3 text-sm text-muted">Memuat riwayat karir...</p>
+    <!-- Loading -->
+    <div v-if="loading" class="ess-card py-16 text-center">
+      <UIcon name="i-lucide-loader-circle" class="mx-auto size-7 animate-spin text-blue-600" />
+      <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">Memuat riwayat karir...</p>
     </div>
 
     <template v-else-if="data">
-      <!-- Summary KPI Cards -->
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <UCard>
-          <div class="text-xs font-medium text-muted">Masa Kerja</div>
-          <div class="mt-1 text-xl font-bold text-highlighted">{{ data.summary.tenure_label }}</div>
-          <div class="mt-1 text-xs text-muted">
-            Sejak {{ data.employee.join_date ? formatDate(data.employee.join_date) : '-' }}
+      <!-- Focal Current Position Card -->
+      <div class="ess-focal-card p-5 text-white">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="space-y-1">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-blue-50">
+              <UIcon name="i-lucide-briefcase" class="size-3" />
+              <span>{{ data.employee.status || 'Aktif' }}</span>
+            </span>
+            <h2 class="text-xl font-bold tracking-tight sm:text-2xl">
+              {{ data.employee.position || '-' }}
+            </h2>
+            <p class="text-xs text-blue-100/90 sm:text-sm">
+              {{ data.employee.department || '-' }}
+            </p>
           </div>
-        </UCard>
 
-        <UCard>
-          <div class="text-xs font-medium text-muted">Jabatan Saat Ini</div>
-          <div class="mt-1 text-lg font-bold text-highlighted">{{ data.employee.position || '-' }}</div>
-          <div class="mt-1 text-xs text-muted">{{ data.employee.department || '-' }}</div>
-        </UCard>
-
-        <UCard>
-          <div class="text-xs font-medium text-muted">Riwayat Kontrak</div>
-          <div class="mt-1 text-xl font-bold text-highlighted">{{ data.summary.contracts_count }}</div>
-          <div class="mt-1 text-xs text-muted">Status: {{ data.employee.status }}</div>
-        </UCard>
-
-        <UCard>
-          <div class="text-xs font-medium text-muted">Rata-rata Skor KPI</div>
-          <div class="mt-1 text-xl font-bold text-highlighted">
-            {{ data.summary.average_kpi_score !== null ? data.summary.average_kpi_score : '-' }}
+          <div class="rounded-xl bg-white/12 px-4 py-3 sm:text-right">
+            <p class="text-xs text-blue-100/85">Masa Kerja</p>
+            <p class="mt-0.5 text-lg font-bold">{{ data.summary.tenure_label }}</p>
+            <p class="text-xs text-blue-100/80">
+              Sejak {{ data.employee.join_date ? formatDate(data.employee.join_date) : '-' }}
+            </p>
           </div>
-          <div class="mt-1 text-xs text-muted">{{ data.summary.reviews_count }} periode evaluasi</div>
-        </UCard>
+        </div>
       </div>
 
-      <!-- Timeline Card -->
-      <div class="overflow-hidden rounded-xl border border-default bg-default">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-default px-5 py-4">
-          <h3 class="text-base font-semibold text-highlighted">Linimasa Perjalanan Karir</h3>
-          <div class="flex flex-wrap gap-1.5">
+      <!-- Compact 3-Column Metrics Strip -->
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <div class="ess-card p-3.5 sm:p-4">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Kontrak</p>
+          <p class="mt-1 text-xl font-bold text-slate-900 sm:text-2xl dark:text-slate-100">
+            {{ data.summary.contracts_count }}
+          </p>
+          <p class="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">Riwayat tercatat</p>
+        </div>
+
+        <div class="ess-card p-3.5 sm:p-4">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Rata-rata KPI</p>
+          <p class="mt-1 text-xl font-bold text-blue-600 sm:text-2xl dark:text-blue-400">
+            {{ data.summary.average_kpi_score !== null ? data.summary.average_kpi_score : '-' }}
+          </p>
+          <p class="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+            {{ data.summary.reviews_count }} evaluasi
+          </p>
+        </div>
+
+        <div class="ess-card p-3.5 sm:p-4">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Catatan</p>
+          <p class="mt-1 text-xl font-bold text-slate-900 sm:text-2xl dark:text-slate-100">
+            {{ data.timeline?.length || 0 }}
+          </p>
+          <p class="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">Peristiwa karir</p>
+        </div>
+      </div>
+
+      <!-- Career Timeline Card -->
+      <article class="ess-card overflow-hidden">
+        <div class="space-y-3 border-b border-slate-200 p-4 sm:flex sm:items-center sm:justify-between sm:space-y-0 sm:px-5 dark:border-slate-800">
+          <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
+            Linimasa Perjalanan Karir
+          </h2>
+
+          <div class="flex gap-1.5 overflow-x-auto pb-0.5">
             <button
               v-for="item in filters"
               :key="item.value"
               type="button"
-              class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+              class="shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold transition"
               :class="
                 activeFilter === item.value
-                  ? 'bg-primary text-white shadow-xs'
-                  : 'bg-elevated text-muted hover:text-highlighted'
+                  ? 'border-blue-600 bg-blue-600 text-white'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
               "
               @click="activeFilter = item.value"
             >
@@ -125,39 +154,49 @@ onMounted(load)
           </div>
         </div>
 
-        <div v-if="!filteredTimeline.length" class="py-16 text-center">
-          <UIcon name="i-lucide-milestone" class="mx-auto size-10 text-muted" />
-          <p class="mt-3 text-sm font-medium text-highlighted">Belum ada catatan pada kategori ini.</p>
+        <div v-if="!filteredTimeline.length" class="px-4 py-14 text-center">
+          <UIcon name="i-lucide-milestone" class="mx-auto size-9 text-slate-300 dark:text-slate-600" />
+          <p class="mt-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
+            Belum ada catatan pada kategori ini
+          </p>
+          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Pilih kategori lain untuk melihat riwayat karir Anda.
+          </p>
         </div>
 
-        <div v-else class="p-5 sm:p-6">
-          <ol class="relative space-y-6 border-s border-default ps-6">
+        <div v-else class="p-4 sm:p-6">
+          <ol class="relative space-y-4 border-s-2 border-slate-200 ps-6 dark:border-slate-800">
             <li v-for="event in filteredTimeline" :key="event.id" class="relative">
               <span
-                class="absolute -start-[33px] flex size-7 items-center justify-center rounded-full border border-default bg-default text-primary shadow-xs"
+                class="absolute -start-[35px] top-1 flex size-7 items-center justify-center rounded-full border-2 border-white bg-blue-50 text-blue-600 dark:border-slate-900 dark:bg-blue-500/20 dark:text-blue-300"
               >
                 <UIcon :name="eventIcon(event.type)" class="size-3.5" />
               </span>
 
-              <div class="rounded-xl border border-default bg-elevated/30 p-4">
+              <div class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 sm:p-4 dark:border-slate-800 dark:bg-slate-800/30">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h4 class="text-sm font-semibold text-highlighted">{{ event.title }}</h4>
-                    <UBadge :color="event.color || 'neutral'" variant="subtle" size="xs">
-                      {{ event.badge }}
-                    </UBadge>
-                  </div>
-                  <span class="text-xs font-medium text-muted">{{ formatDate(event.date) }}</span>
+                  <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    {{ formatDate(event.date) }}
+                  </span>
+                  <UBadge :color="event.color || 'neutral'" variant="soft" size="xs">
+                    {{ event.badge }}
+                  </UBadge>
                 </div>
-                <p v-if="event.subtitle" class="mt-1 text-xs font-medium text-primary">
+
+                <h3 class="mt-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">
+                  {{ event.title }}
+                </h3>
+                <p v-if="event.subtitle" class="mt-0.5 text-xs font-semibold text-blue-600 dark:text-blue-400">
                   {{ event.subtitle }}
                 </p>
-                <p class="mt-1.5 text-xs text-muted">{{ event.description }}</p>
+                <p v-if="event.description" class="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {{ event.description }}
+                </p>
               </div>
             </li>
           </ol>
         </div>
-      </div>
+      </article>
     </template>
   </section>
 </template>

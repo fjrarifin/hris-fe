@@ -302,32 +302,32 @@ onMounted(loadData)
 </script>
 
 <template>
-  <section class="space-y-6">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+  <section class="ess-page space-y-5">
+    <header class="ess-header">
       <div>
-        <p class="text-sm font-medium text-primary">Akses &amp; Pengguna</p>
-        <h1 class="text-2xl font-semibold text-highlighted">Role Akses Pengguna</h1>
-        <p class="mt-1 text-sm text-muted">
+        <h2 class="ess-title">Role Akses Pengguna</h2>
+        <p class="ess-subtitle">
           Tentukan role setiap pengguna, lakukan penetapan role secara massal, atau atur override
           akses halaman khusus per pengguna.
         </p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <UButton
-          color="primary"
-          variant="outline"
-          icon="i-lucide-shield"
-          label="Kelola Role & Menu di Role Master"
+        <button
+          type="button"
+          class="ess-secondary-btn"
           @click="
             router.push({
               name: 'role-master',
               query: roleFilter !== 'all' ? { role: roleFilter } : {},
             })
           "
-        />
+        >
+          <UIcon name="i-lucide-shield" class="size-4 text-blue-700 dark:text-blue-400" />
+          <span>Kelola Role &amp; Menu di Role Master</span>
+        </button>
       </div>
-    </div>
+    </header>
 
     <UAlert
       v-if="loadError"

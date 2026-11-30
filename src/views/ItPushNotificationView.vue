@@ -158,29 +158,29 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+  <div class="ess-page space-y-5">
+    <header class="ess-header">
       <div>
-        <p class="text-sm font-medium text-primary">IT Tools</p>
-        <h1 class="text-2xl font-semibold text-highlighted">Push Notification</h1>
-        <p class="mt-1 text-sm text-muted">
+        <h2 class="ess-title">Push Notification</h2>
+        <p class="ess-subtitle">
           Kirim informasi ke aplikasi Android karyawan melalui in-app notification dan push
           notification.
         </p>
       </div>
-      <div class="grid grid-cols-2 gap-3 text-sm sm:min-w-80">
-        <div class="rounded-lg border border-default bg-default p-3">
-          <p class="text-muted">Karyawan aktif</p>
-          <p class="mt-1 text-xl font-semibold text-highlighted">
-            {{ summary.active_employee_count || 0 }}
-          </p>
-        </div>
-        <div class="rounded-lg border border-default bg-default p-3">
-          <p class="text-muted">Token Android</p>
-          <p class="mt-1 text-xl font-semibold text-highlighted">
-            {{ summary.active_employee_token_count || 0 }}
-          </p>
-        </div>
+    </header>
+
+    <div class="ess-balance-strip !grid-cols-2">
+      <div class="ess-balance-cell">
+        <p class="ess-balance-value ess-balance-value--brand">
+          {{ summary.active_employee_count || 0 }}
+        </p>
+        <p class="ess-balance-label">Karyawan Aktif</p>
+      </div>
+      <div class="ess-balance-cell">
+        <p class="ess-balance-value">
+          {{ summary.active_employee_token_count || 0 }}
+        </p>
+        <p class="ess-balance-label">Token Android Terdaftar</p>
       </div>
     </div>
 

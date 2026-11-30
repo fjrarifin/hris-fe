@@ -617,16 +617,28 @@ onMounted(loadPeriods)
 </script>
 
 <template>
-  <section class="recruitment-page space-y-6 p-4 sm:p-6 lg:p-8">
-    <div>
-      <h2 class="text-2xl font-semibold text-highlighted">Proses Payroll</h2>
-      <p class="mt-1 text-sm text-muted">
-        Generate draft per periode payroll 25-24, review komponen, submit, approve, lock, dan kirim
-        slip payroll.
-      </p>
-    </div>
+  <section class="ess-page space-y-5">
+    <header class="ess-header">
+      <div>
+        <h2 class="ess-title">Proses Payroll</h2>
+        <p class="ess-subtitle">
+          Generate draft per periode payroll 25 - 24, review komponen, submit, approve, lock, dan
+          kirim slip payroll.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <RouterLink to="/payroll" class="ess-secondary-btn">
+          <UIcon name="i-lucide-arrow-left" class="size-4 text-muted" />
+          <span>Dashboard Payroll</span>
+        </RouterLink>
+        <RouterLink to="/payroll/master" class="ess-secondary-btn">
+          <UIcon name="i-lucide-wallet-cards" class="size-4 text-muted" />
+          <span>Master Payroll</span>
+        </RouterLink>
+      </div>
+    </header>
 
-    <UCard>
+    <UCard class="ess-card">
       <template #header>
         <div>
           <h3 class="font-semibold text-highlighted">Periode Payroll</h3>

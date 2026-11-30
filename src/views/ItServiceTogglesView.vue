@@ -49,91 +49,70 @@ onMounted(loadServiceToggles)
 </script>
 
 <template>
-  <section class="space-y-6">
-    <div>
-      <p class="text-sm font-medium text-primary">IT Tools</p>
-      <h1 class="text-2xl font-semibold text-highlighted">Layanan Terjadwal</h1>
-      <p class="mt-1 text-sm text-muted">
-        Matikan atau hidupkan layanan scheduler yang menjalankan pengiriman notifikasi absensi
-        terjadwal.
-      </p>
-    </div>
-
-    <UAlert
-      v-if="errorMessage"
-      color="error"
-      variant="soft"
-      title="Terjadi Kesalahan"
-      :description="errorMessage"
-    />
-    <UAlert
-      v-if="successMessage"
-      color="success"
-      variant="soft"
-      title="Berhasil"
-      :description="successMessage"
-    />
-
-    <UCard>
-      <template #header>
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 class="font-semibold text-highlighted">Daftar Layanan Scheduler</h3>
-            <p class="text-sm text-muted">
-              Kelola toggle untuk perintah yang berjalan secara otomatis.
-            </p>
-          </div>
-        </div>
-      </template>
-
-      <div v-if="loading" class="py-10 text-center text-sm text-muted">Memuat layanan...</div>
-
-      <div v-else>
-        <div v-if="!records.length" class="py-10 text-center text-sm text-muted">
-          Tidak ada layanan terjadwal yang tersedia.
-        </div>
-
-        <div v-else class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800">
-          <table class="w-full text-left text-sm">
-            <thead
-              class="border-b border-gray-200 bg-gray-50 text-muted dark:border-gray-800 dark:bg-gray-900/60"
-            >
-              <tr>
-                <th class="p-3 font-medium">Layanan</th>
-                <th class="p-3 font-medium">Deskripsi</th>
-                <th class="p-3 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="toggle in records"
-                :key="toggle.id"
-                class="border-b border-gray-100 last:border-0 dark:border-gray-800"
-              >
-                <td class="p-3">
-                  <p class="font-medium text-highlighted">{{ toggle.label }}</p>
-                  <p class="text-xs text-muted">{{ toggle.key }}</p>
-                </td>
-                <td class="p-3 text-sm text-muted">{{ toggle.description || '-' }}</td>
-                <td class="p-3">
-                  <label class="inline-flex cursor-pointer items-center gap-2">
-                    <input
-                      type="checkbox"
-                      :checked="toggle.is_enabled"
-                      :disabled="savingId === toggle.id"
-                      @change="toggleService(toggle, $event.target.checked)"
-                      class="size-4 rounded border-default text-primary"
-                    />
-                    <span class="text-sm text-muted">
-                      {{ toggle.is_enabled ? 'Aktif' : 'Nonaktif' }}
-                    </span>
-                  </label>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+  <section class="ess-page space-y-5">
+    <header class="ess-header">
+      <div>
+        <h2 class="ess-title">Layanan Terjadwal</h2>
+        <p class="ess-subtitle">
+          Aktifkan atau nonaktifkan perintah scheduler otomatis untuk notifikasi dan sinkronisasi.
+        </p>
       </div>
-    </UCard>
+      <button type="button" class="ess-secondary-btn" :disabled="loading" @click="loadServiceToggles">
+        <UIcon name="i-lucide-refresh-cw" :class="['size-4 text-muted', loading && 'animate-spin']" />
+        <span>Perbarui</span>
+      </button>
+    </header>
+
+    <AlertToastBridge :error="errorMessage" :message="successMessage" />
+
+    <div class="ess-grouped-list">
+      <div class="border-b border-default px-5 py-4">
+        <h3 class="text-sm font-bold text-highlighted">Daftar Layanan Scheduler</h3>
+        <p class="text-xs text-muted">Klik status untuk mengubah keadaan layanan secara langsung.</p>
+      </div>
+
+      <div v-if="loading" class="px-5 py-12 text-center text-sm text-muted">
+        Memuat layanan...
+      </div>
+      <div v-else-if="!records.length" class="px-5 py-12 text-center text-sm text-muted">
+        Tidak ada layanan terjadwal yang tersedia.
+      </div>
+      <article
+        v-else
+        v-for="toggle in records"
+        :key="toggle.id"
+        class="ess-grouped-item flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div class="min-w-0 space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="text-sm font-bold text-highlighted">{{ toggle.label }}</p>
+            <code class="rounded-md bg-elevated px-2 py-0.5 text-xs text-muted">
+              {{ toggle.key }}
+            </code>
+          </div>
+          <p class="text-sm text-muted">{{ toggle.description || '-' }}</p>
+        </div>
+
+        <button
+          type="button"
+          :disabled="savingId === toggle.id"
+          :class="[
+            'inline-flex min-h-9 shrink-0 items-center gap-2 self-start rounded-full px-3.5 text-xs font-semibold transition sm:self-center',
+            toggle.is_enabled
+              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800/60'
+              : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
+          ]"
+          @click="toggleService(toggle, !toggle.is_enabled)"
+        >
+          <span
+            :class="[
+              'size-2 rounded-full',
+              toggle.is_enabled ? 'bg-emerald-500' : 'bg-slate-400',
+            ]"
+          />
+          <span>{{ toggle.is_enabled ? 'Aktif' : 'Nonaktif' }}</span>
+        </button>
+      </article>
+    </div>
   </section>
 </template>

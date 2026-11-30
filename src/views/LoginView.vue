@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { hrisLogoUrl } from '../services/api'
 import { useAuthStore } from '../stores/auth'
@@ -7,6 +7,9 @@ import { useAuthStore } from '../stores/auth'
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
+
+const REMEMBER_USERNAME_KEY = 'hris_fe_remember_username'
+
 const form = reactive({
   username: '',
   password: '',
@@ -15,10 +18,8 @@ const loading = ref(false)
 const errorMessage = ref('')
 const activeSessionMessage = ref('')
 const showPassword = ref(false)
-const nikFocus = ref(false)
-const pwFocus = ref(false)
 const rememberUsername = ref(false)
-const REMEMBER_USERNAME_KEY = 'hris_fe_remember_username'
+
 const resetSuccessMessage =
   route.query.password_reset === 'success'
     ? 'Password kamu sudah diganti, silakan login menggunakan password terbaru.'
@@ -38,6 +39,28 @@ function formatSessionTime(value) {
   }).format(new Date(value))
 }
 
+function clearSavedNik() {
+  form.username = ''
+  rememberUsername.value = false
+  try {
+    localStorage.removeItem(REMEMBER_USERNAME_KEY)
+  } catch {
+    // Ignore storage unavailability
+  }
+}
+
+watch(rememberUsername, (checked) => {
+  try {
+    if (checked && form.username.trim()) {
+      localStorage.setItem(REMEMBER_USERNAME_KEY, form.username.trim())
+    } else if (!checked) {
+      localStorage.removeItem(REMEMBER_USERNAME_KEY)
+    }
+  } catch {
+    // Ignore storage unavailability
+  }
+})
+
 async function submit() {
   if (loading.value) return
   loading.value = true
@@ -47,8 +70,8 @@ async function submit() {
   try {
     await auth.login(form)
 
-    if (rememberUsername.value) {
-      localStorage.setItem(REMEMBER_USERNAME_KEY, form.username)
+    if (rememberUsername.value && form.username.trim()) {
+      localStorage.setItem(REMEMBER_USERNAME_KEY, form.username.trim())
     } else {
       localStorage.removeItem(REMEMBER_USERNAME_KEY)
     }
@@ -74,786 +97,592 @@ async function submit() {
 }
 
 onMounted(() => {
-  const rememberedUsername = localStorage.getItem(REMEMBER_USERNAME_KEY) || ''
-
-  if (rememberedUsername) {
-    form.username = rememberedUsername
-    rememberUsername.value = true
+  try {
+    const rememberedUsername = localStorage.getItem(REMEMBER_USERNAME_KEY) || ''
+    if (rememberedUsername) {
+      form.username = rememberedUsername
+      rememberUsername.value = true
+    }
+  } catch {
+    rememberUsername.value = false
   }
 })
 </script>
 
 <template>
-  <main class="login-page">
-    <section class="desktop-hero">
-      <div class="orb orb-desktop-1" />
-      <div class="orb orb-desktop-2" />
-      <div class="orb orb-desktop-3" />
+  <div class="login-shell">
+    <div class="login-card">
+      <!-- LEFT / TOP BRAND CANVAS (75% DESKTOP, 60% MOBILE) -->
+      <aside class="login-brand-panel" aria-label="Informasi Sistem HRIS">
+        <div class="brand-inner">
+          <div class="brand-emblem">
+            <img
+              :src="hrisLogoUrl"
+              alt="Logo HRIS"
+              class="login-logo-img"
+              width="84"
+              height="84"
+            />
+          </div>
 
-      <header class="brand-row">
-        <img :src="hrisLogoUrl" alt="HRIS Logo" class="brand-logo" />
-        <div>
-          <p class="brand-name">HomPim Play</p>
-          <p class="brand-caption">HRIS Portal</p>
+          <div class="brand-headline-block">
+            <span class="brand-eyebrow">HOMPIM PLAY PORTAL</span>
+            <h1>HRIS</h1>
+            <p class="brand-subtitle">Human Resource Information System</p>
+          </div>
+
+          <div class="brand-pillar-pills" aria-label="Modul Utama HRIS">
+            <span>Kehadiran</span>
+            <span>Payroll</span>
+            <span>Employee Self Service</span>
+          </div>
         </div>
-        <span class="ess-badge">ESS</span>
-      </header>
+      </aside>
 
-      <div class="desktop-copy">
-        <p class="eyebrow"><span class="eyebrow-dot" />Portal Karyawan</p>
-        <h1 class="desktop-title">Selamat<br />datang<span>.</span></h1>
-        <p class="desktop-subtitle">
-          Sistem Manajemen Sumber Daya Manusia terintegrasi untuk kebutuhan operasional HR.
-        </p>
-      </div>
-
-      <footer class="desktop-footer">
-        <span>© {{ new Date().getFullYear() }} · CV. 3 Detik · All rights reserved</span>
-      </footer>
-    </section>
-
-    <section class="login-shell">
-      <div class="mobile-backdrop">
-        <div class="orb orb-mobile-1" />
-        <div class="orb orb-mobile-2" />
-        <div class="orb orb-mobile-3" />
-      </div>
-
-      <header class="mobile-topbar">
-        <img src="/icon.png" class="mobile-app-icon" alt="App Icon" />
-        <span class="mobile-logo-name">Employee Self Service</span>
-        <div class="mobile-logo-chip">
-          <img :src="hrisLogoUrl" alt="HRIS Logo" class="mobile-logo-img" />
-        </div>
-      </header>
-
-      <div class="mobile-hero">
-        <p class="mobile-eyebrow"><span class="mobile-dot" />Portal Karyawan</p>
-        <h1 class="mobile-title">Selamat datang<span class="mobile-accent">.</span></h1>
-        <p class="mobile-subtitle">Masuk menggunakan NIK dan password Anda.</p>
-      </div>
-
-      <section class="form-card">
-        <div class="desktop-form-heading">
-          <p class="eyebrow"><span class="eyebrow-dot" />Portal Karyawan</p>
-          <h2>Masuk ke akun</h2>
-          <p>Gunakan NIK dan password Anda.</p>
-        </div>
+      <!-- RIGHT AUTHENTICATION FORM PANEL -->
+      <section class="login-form-panel" aria-label="Formulir Masuk HRIS">
+        <header class="form-panel-head">
+          <h2>Masuk ke Akun Anda</h2>
+          <p>Masukkan NIK karyawan terdaftar untuk melanjutkan.</p>
+        </header>
 
         <div class="login-alerts">
-          <AlertToastBridge :message="resetSuccessMessage" :warning="activeSessionMessage || expiredSessionMessage"
-            :error="errorMessage" />
+          <AlertToastBridge
+            :message="resetSuccessMessage"
+            :warning="activeSessionMessage || expiredSessionMessage"
+            :error="errorMessage"
+          />
         </div>
 
-        <form class="mobile-form" autocomplete="on" @submit.prevent="submit">
-          <label class="field" :class="{ 'field--focus': nikFocus, 'field--error': !!errorMessage }">
-            <UIcon name="i-lucide-id-card" class="field-icon" />
-            <span class="field-inner">
-              <span class="floating-label" :class="{ 'floating-label--active': nikFocus || form.username }">
-                NIK
-              </span>
-              <input id="mobile-username" v-model.trim="form.username" class="field-input" name="username"
-                autocomplete="username" inputmode="text" required @focus="nikFocus = true" @blur="nikFocus = false" />
-            </span>
-          </label>
+        <form class="login-form" autocomplete="on" @submit.prevent="submit">
+          <div class="form-group">
+            <label for="login-nik">NIK</label>
+            <div class="input-icon-wrap">
+              <UIcon name="i-lucide-user" class="field-icon size-4" aria-hidden="true" />
+              <input
+                id="login-nik"
+                v-model.trim="form.username"
+                type="text"
+                name="username"
+                class="input-control has-left-icon"
+                :class="{ 'has-right-btn': Boolean(form.username) }"
+                placeholder="Contoh: HPP25120147"
+                autocomplete="username"
+                required
+              />
+              <button
+                v-if="form.username"
+                type="button"
+                class="field-action-btn"
+                title="Hapus NIK"
+                aria-label="Hapus isian NIK"
+                @click="clearSavedNik"
+              >
+                <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
 
-          <label class="field" :class="{ 'field--focus': pwFocus, 'field--error': !!errorMessage }">
-            <UIcon name="i-lucide-lock" class="field-icon" />
-            <span class="field-inner">
-              <span class="floating-label" :class="{ 'floating-label--active': pwFocus || form.password }">
-                Password
-              </span>
-              <input id="mobile-password" v-model="form.password" class="field-input" name="password"
-                :type="showPassword ? 'text' : 'password'" autocomplete="current-password" required
-                @focus="pwFocus = true" @blur="pwFocus = false" />
-            </span>
-            <button type="button" class="eye-btn"
-              :aria-label="showPassword ? 'Sembunyikan password' : 'Tampilkan password'"
-              @click="showPassword = !showPassword">
-              <UIcon :name="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'" />
-            </button>
-          </label>
+          <div class="form-group">
+            <label for="login-password">Password</label>
+            <div class="input-icon-wrap">
+              <UIcon name="i-lucide-lock" class="field-icon size-4" aria-hidden="true" />
+              <input
+                id="login-password"
+                v-model="form.password"
+                :type="showPassword ? 'text' : 'password'"
+                name="password"
+                class="input-control has-left-icon has-right-btn"
+                placeholder="Masukkan password Anda"
+                autocomplete="current-password"
+                required
+              />
+              <button
+                type="button"
+                class="field-action-btn"
+                :title="showPassword ? 'Sembunyikan password' : 'Tampilkan password'"
+                :aria-label="showPassword ? 'Sembunyikan password' : 'Tampilkan password'"
+                @click="showPassword = !showPassword"
+              >
+                <UIcon
+                  :name="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+                  class="size-4"
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+          </div>
 
-          <label class="remember-row">
-            <input v-model="rememberUsername" type="checkbox" />
-            <span>Ingat NIK saya</span>
-          </label>
-
-          <button type="submit" class="mobile-submit" :disabled="loading">
-            <UIcon v-if="loading" name="i-lucide-loader-circle" class="loading-icon" />
-            <span>{{ loading ? 'Memverifikasi...' : 'Masuk' }}</span>
-          </button>
-        </form>
-
-        <form class="desktop-form space-y-4" @submit.prevent="submit">
-          <UFormField>
-            <UInput id="username" v-model="form.username" class="w-full" size="xl" name="username"
-              autocomplete="username" placeholder="Masukkan NIK" leading-icon="i-lucide-id-card" required />
-          </UFormField>
-
-          <UFormField>
-            <UInput id="password" v-model="form.password" class="w-full" size="xl" name="password"
-              :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="Masukkan password"
-              leading-icon="i-lucide-lock" :trailing-icon="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'" required
-              @click:trailing="showPassword = !showPassword" />
-          </UFormField>
-
-          <div class="forgot-row">
-            <RouterLink class="forgot-link" :to="{ name: 'forgot-password' }">
-              Lupa password?
+          <div class="login-options-row">
+            <label class="remember-nik-row">
+              <input v-model="rememberUsername" type="checkbox" />
+              <span>Ingat NIK saya</span>
+            </label>
+            <RouterLink :to="{ name: 'forgot-password' }" class="forgot-password-link">
+              <span>Lupa password?</span>
             </RouterLink>
           </div>
 
-          <UButton type="submit" block size="xl" label="Masuk" :loading="loading" class="submit-button" />
+          <button type="submit" class="login-submit-btn" :disabled="loading">
+            <UIcon v-if="loading" name="i-lucide-loader-circle" class="size-4 animate-spin" />
+            <span>{{ loading ? 'Memverifikasi akses...' : 'Masuk ke HRIS' }}</span>
+          </button>
         </form>
 
-        <div class="divider-row">
-          <span class="divider-line" />
-          <small class="divider-txt">atau</small>
-          <span class="divider-line" />
-        </div>
-
-        <div class="action-row">
-          <a href="https://wa.me/6282343512356" target="_blank" class="action-button">
-            <UIcon name="i-lucide-message-circle" class="action-icon action-icon-whatsapp" />
-            Hubungi IT
+        <footer class="form-panel-footer">
+          <p>Gunakan NIK dan kata sandi akun HRIS Anda.</p>
+          <a
+            href="https://wa.me/6282343512356"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="footer-credit-link"
+          >
+            Build By IT Dept HomPim Play
           </a>
-          <RouterLink :to="{ name: 'forgot-password' }" class="action-button">
-            <UIcon name="i-lucide-help-circle" class="action-icon" />
-            Bantuan
-          </RouterLink>
-        </div>
-
-        <p class="mobile-footer">© {{ new Date().getFullYear() }} · Build by IT Dept · </p>
+        </footer>
       </section>
-    </section>
-  </main>
+    </div>
+  </div>
 </template>
 
 <style scoped>
-.login-page {
-  display: flex;
-  min-height: 100dvh;
-  overflow: hidden;
-  background: #0a0f1e;
-}
-
-.desktop-hero {
-  display: none;
-}
-
 .login-shell {
-  position: relative;
-  display: flex;
   min-height: 100dvh;
   width: 100%;
-  flex-direction: column;
-  overflow: hidden;
-  padding: max(20px, env(safe-area-inset-top)) 20px 0;
-}
-
-.mobile-backdrop {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.orb {
-  position: absolute;
-  border-radius: 9999px;
-  pointer-events: none;
-}
-
-.orb-mobile-1 {
-  top: -80px;
-  right: -70px;
-  width: 280px;
-  height: 280px;
-  background: #1e3a8a;
-  opacity: 0.45;
-}
-
-.orb-mobile-2 {
-  top: 100px;
-  left: -60px;
-  width: 180px;
-  height: 180px;
-  background: #4338ca;
-  opacity: 0.3;
-}
-
-.orb-mobile-3 {
-  right: 20px;
-  bottom: 38%;
-  width: 120px;
-  height: 120px;
-  background: #38bdf8;
-  opacity: 0.1;
-}
-
-.brand-row {
-  position: relative;
-  z-index: 1;
   display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.brand-logo {
-  width: 42px;
-  height: 42px;
-  border: 1px solid rgb(129 140 248 / 35%);
-  border-radius: 10px;
+  padding: 0;
   background: #0b162c;
-  object-fit: cover;
 }
 
-.brand-name {
-  color: #e0e7ff;
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.brand-caption {
-  margin-top: 2px;
-  color: rgb(255 255 255 / 42%);
-  font-size: 11px;
-  line-height: 1;
-}
-
-.ess-badge {
-  margin-left: auto;
-  border: 1px solid rgb(129 140 248 / 35%);
-  border-radius: 6px;
-  background: rgb(129 140 248 / 15%);
-  padding: 3px 8px;
-  color: #c7d2fe;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-}
-
-.mobile-topbar {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: auto;
-}
-
-.mobile-app-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 6px;
-  object-fit: cover;
-}
-
-.mobile-logo-name {
-  color: #c7d2fe;
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.mobile-logo-chip {
-  display: flex;
-  width: 54px;
-  height: 54px;
-  align-items: center;
-  justify-content: center;
-  margin-left: auto;
-  overflow: hidden;
-  border: 1px solid rgb(129 140 248 / 35%);
-  border-radius: 10px;
-  background: rgb(129 140 248 / 15%);
-}
-
-.mobile-logo-img {
+.login-card {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  max-width: none;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 75%) minmax(360px, 25%);
+  border-radius: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
-.mobile-hero {
-  position: relative;
-  z-index: 1;
+/* LEFT BRAND PANEL (75% WIDTH) */
+.login-brand-panel {
   display: flex;
-  flex: 1;
-  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  padding: 20px 0 16px;
+  padding: 48px 56px;
+  background:
+    radial-gradient(ellipse 75% 55% at 15% 12%, rgba(37, 99, 235, 0.36), transparent 62%),
+    radial-gradient(ellipse 65% 50% at 85% 88%, rgba(14, 116, 144, 0.28), transparent 60%),
+    linear-gradient(135deg, #0b162c 0%, #15294e 52%, #1d3c7a 100%);
+  color: #f8fafc;
 }
 
-.mobile-eyebrow {
+.brand-inner {
+  width: 100%;
+  max-width: 720px;
+  min-height: 50dvh;
   display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 10px;
-  color: #818cf8;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 24px;
 }
 
-.mobile-dot {
-  width: 6px;
-  height: 6px;
+.brand-emblem {
+  width: 92px;
+  height: 92px;
   border-radius: 50%;
-  background: #818cf8;
-}
-
-.eyebrow {
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin-bottom: 9px;
-  color: #818cf8;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
+  justify-content: center;
 }
 
-.eyebrow-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: #818cf8;
-}
-
-.mobile-title,
-.desktop-title {
-  margin: 0;
-  color: #fff;
-  font-weight: 700;
-  letter-spacing: -1px;
-}
-
-.mobile-title {
-  margin-bottom: 10px;
-  color: #e0e7ff;
-  font-size: 40px;
-  font-weight: 800;
-  line-height: 1.1;
-}
-
-.mobile-accent,
-.desktop-title span {
-  color: #38bdf8;
-}
-
-.mobile-subtitle {
-  margin: 0;
-  color: #6272a4;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.form-card {
-  position: relative;
-  z-index: 1;
-  margin: 0 -20px;
-  border-radius: 24px 24px 0 0;
-  background: #fff;
-  padding: 22px 20px max(20px, env(safe-area-inset-bottom));
-}
-
-.desktop-form-heading {
-  display: none;
-}
-
-.desktop-form {
-  display: none;
-}
-
-.mobile-form {
+.login-logo-img {
+  width: 82px;
+  height: 82px;
+  object-fit: cover;
+  border-radius: 50%;
   display: block;
 }
 
-.login-alerts {
-  margin-bottom: 12px;
-}
-
-.field {
+.brand-headline-block {
   display: flex;
-  min-height: 58px;
-  align-items: center;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.brand-eyebrow {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #93c5fd;
+}
+
+.brand-headline-block h1 {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: #ffffff;
+}
+
+.brand-subtitle {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #dbeafe;
+}
+
+.brand-pillar-pills {
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 10px;
-  border: 1px solid #c7d2fe;
-  border-radius: 14px;
-  background: #f5f7ff;
-  padding: 0 14px;
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s,
-    background 0.2s;
 }
 
-.field--focus {
-  border-color: #818cf8;
-  background: #f8f7ff;
-  box-shadow: 0 0 0 3px rgb(129 140 248 / 12%);
+.brand-pillar-pills span {
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(147, 197, 253, 0.3);
+  color: #f1f5f9;
+  font-size: 14px;
+  font-weight: 700;
 }
 
-.field--error {
-  border-color: #f87171;
-  background: #fff5f5;
+/* RIGHT FORM PANEL (25% FULL-HEIGHT WHITE SURFACE) */
+.login-form-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: 40px 32px;
+  background: #ffffff;
+  box-shadow: -12px 0 36px rgba(2, 6, 23, 0.22);
+  position: relative;
+  z-index: 2;
+}
+
+.form-panel-head {
+  margin-bottom: 22px;
+}
+
+.form-panel-head h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+
+.form-panel-head p {
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.login-alerts:not(:empty) {
+  margin-bottom: 14px;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.form-group label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+}
+
+.input-icon-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
 }
 
 .field-icon {
-  flex-shrink: 0;
-  color: #818cf8;
-  font-size: 20px;
-  transition: color 0.2s;
-}
-
-.field--focus .field-icon {
-  color: #6366f1;
-}
-
-.field--error .field-icon {
-  color: #f87171;
-}
-
-.field-inner {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  padding-top: 15px;
-}
-
-.floating-label {
   position: absolute;
-  top: 17px;
-  left: 0;
-  color: #a5b4fc;
-  font-size: 15px;
-  line-height: 1;
+  left: 12px;
+  color: #64748b;
   pointer-events: none;
-  transition:
-    transform 0.16s,
-    font-size 0.16s,
-    color 0.16s;
 }
 
-.floating-label--active {
-  color: #818cf8;
-  font-size: 11px;
-  transform: translateY(-13px);
-}
-
-.field-input {
+.form-group .input-control {
   width: 100%;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: #1e1b4b;
-  font-size: 15px;
-  line-height: 1.4;
+  min-height: 44px;
+  height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
-.eye-btn {
-  display: flex;
-  flex-shrink: 0;
+.form-group .input-control.has-left-icon {
+  padding-left: 38px;
+}
+
+.form-group .input-control.has-right-btn {
+  padding-right: 44px;
+}
+
+.form-group .input-control:focus {
+  background: #ffffff;
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.16);
+}
+
+.field-action-btn {
+  position: absolute;
+  right: 4px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  display: inline-flex;
   align-items: center;
-  border: 0;
-  background: transparent;
-  color: #a5b4fc;
+  justify-content: center;
   cursor: pointer;
-  font-size: 20px;
-  padding: 4px;
 }
 
-.remember-row {
+.field-action-btn:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: #0f172a;
+}
+
+.login-options-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.remember-nik-row {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 12px;
-  color: #3730a3;
-  font-size: 12px;
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #1e293b;
+  cursor: pointer;
+  user-select: none;
+}
+
+.remember-nik-row input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #1d4ed8;
+  cursor: pointer;
+}
+
+.forgot-password-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 13px;
   font-weight: 700;
+  color: #1d4ed8;
+  text-decoration: none;
 }
 
-.remember-row input {
-  width: 16px;
-  height: 16px;
-  accent-color: #1e3a8a;
+.forgot-password-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
-.mobile-submit {
-  display: flex;
-  width: 100%;
-  height: 52px;
+.login-submit-btn {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  height: 46px;
   margin-top: 4px;
-  border: 0;
-  border-radius: 14px;
-  background: #1e3a8a;
-  box-shadow: 0 6px 20px rgb(30 58 138 / 40%);
-  color: #fff;
-  cursor: pointer;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.3px;
+  border-radius: 10px;
+  border: 0;
+  background: #1d4ed8;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
 }
 
-.mobile-submit:disabled {
-  cursor: wait;
-  opacity: 0.8;
+.login-submit-btn:hover:not(:disabled) {
+  background: #1e40af;
 }
 
-.loading-icon {
-  animation: spin 0.9s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.forgot-row {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.forgot-link {
-  color: #3730a3;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.submit-button {
-  justify-content: center;
-  background: #1e3a8a;
-  color: #fff;
-  box-shadow: 0 6px 20px rgb(30 58 138 / 32%);
-}
-
-.divider-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 16px 0;
-}
-
-.divider-line {
-  height: 1px;
-  flex: 1;
-  background: #e0e7ff;
-}
-
-.divider-txt {
-  color: #a5b4fc;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.action-row {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.action-button {
-  display: flex;
-  height: 42px;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px solid #c7d2fe;
-  border-radius: 12px;
-  background: #f5f7ff;
-  color: #3730a3;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-  transition: background 0.15s;
-}
-
-.action-button:active {
-  background: #eef2ff;
-}
-
-.action-icon {
-  color: #818cf8;
-  font-size: 17px;
-}
-
-.action-icon-whatsapp {
-  color: #25d366;
-}
-
-.mobile-footer {
-  color: #3b5cdd;
-  font-size: 11px;
+.login-submit-btn:disabled {
   opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.form-panel-footer {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.form-panel-footer p {
+  margin: 0;
+  font-size: 12px;
+  color: #64748b;
   text-align: center;
 }
 
-@media (min-width: 1024px) {
-  .desktop-hero {
-    position: relative;
-    display: flex;
-    min-height: 100dvh;
-    width: 58%;
-    flex-direction: column;
-    justify-content: space-between;
-    overflow: hidden;
-    background: #0a0f1e;
-    padding: 42px clamp(42px, 6vw, 92px);
+.footer-credit-link {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1d4ed8;
+  text-decoration: none;
+}
+
+.footer-credit-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* TABLET & MOBILE RESPONSIVE (60% TOP CANVAS / 40% BOTTOM FORM SHEET) */
+@media (max-width: 1120px) {
+  .login-brand-panel {
+    padding: 36px 32px;
   }
 
-  .orb-desktop-1 {
-    top: -160px;
-    left: -120px;
-    width: 420px;
-    height: 420px;
-    background: #1e3a8a;
-    opacity: 0.42;
+  .brand-headline-block h1 {
+    font-size: 44px;
   }
 
-  .orb-desktop-2 {
-    right: 10%;
-    bottom: -190px;
-    width: 390px;
-    height: 390px;
-    background: #4338ca;
-    opacity: 0.26;
-  }
-
-  .orb-desktop-3 {
-    top: 32%;
-    right: 18%;
-    width: 150px;
-    height: 150px;
-    background: #38bdf8;
-    opacity: 0.11;
-  }
-
-  .desktop-copy {
-    position: relative;
-    z-index: 1;
-    max-width: 540px;
-  }
-
-  .desktop-title {
-    color: #e0e7ff;
-    font-size: clamp(56px, 6vw, 82px);
-    font-weight: 800;
-    line-height: 0.98;
-  }
-
-  .desktop-subtitle {
-    max-width: 410px;
-    margin-top: 22px;
-    color: #6272a4;
-    font-size: 15px;
-    line-height: 1.8;
-  }
-
-  .desktop-footer {
-    position: relative;
-    z-index: 1;
-    color: rgb(199 210 254 / 42%);
-    font-size: 11px;
-  }
-
-  .login-shell {
-    width: 42%;
-    align-items: center;
-    justify-content: center;
-    background:
-      radial-gradient(circle at 88% 18%, rgb(67 56 202 / 18%), transparent 32%),
-      radial-gradient(circle at 12% 82%, rgb(56 189 248 / 10%), transparent 34%), #0f172a;
-    padding: 44px;
-  }
-
-  .mobile-backdrop,
-  .mobile-topbar,
-  .mobile-hero,
-  .mobile-footer {
-    display: none;
-  }
-
-  .mobile-form {
-    display: block;
-  }
-
-  .form-card {
-    width: min(100%, 440px);
-    margin: 0;
-    border: 0;
-    border-radius: 24px;
-    background: #fff;
-    box-shadow: 0 24px 60px rgb(2 6 23 / 38%);
-    padding: 30px;
-  }
-
-  .desktop-form-heading {
-    display: block;
-    margin-bottom: 26px;
-  }
-
-  .desktop-form-heading h2 {
-    color: #1e1b4b;
-    font-size: 24px;
-    font-weight: 700;
-  }
-
-  .desktop-form-heading>p:last-child {
-    margin-top: 4px;
-    color: #6272a4;
-    font-size: 13px;
-  }
-
-  .divider-row {
-    margin: 17px 0 15px;
-  }
-
-  .divider-line {
-    background: #e0e7ff;
-  }
-
-  .divider-txt {
-    color: #a5b4fc;
-    font-weight: 600;
-  }
-
-  .action-row {
-    margin-bottom: 0;
-  }
-
-  .action-button {
-    gap: 6px;
-    border-color: #c7d2fe;
-    background: #f5f7ff;
-    color: #3730a3;
-  }
-
-  .action-icon {
-    color: #818cf8;
-    font-size: 17px;
-  }
-
-  .action-icon-whatsapp {
-    color: #25d366;
+  .brand-subtitle {
+    font-size: 18px;
   }
 }
 
-@media (max-height: 680px) and (max-width: 1023px) {
-  .mobile-hero {
-    min-height: 155px;
+@media (max-width: 900px) {
+  .login-shell {
+    background: #0b162c;
   }
 
-  .mobile-title {
-    font-size: 34px;
+  .login-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+
+  .login-brand-panel {
+    flex: 1 1 60%;
+    min-height: 48dvh;
+    padding: 32px 24px 44px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .brand-inner {
+    min-height: 0;
+    align-items: center;
+    text-align: center;
+    gap: 16px;
+  }
+
+  .brand-emblem {
+    width: 80px;
+    height: 80px;
+  }
+
+  .login-logo-img {
+    width: 72px;
+    height: 72px;
+  }
+
+  .brand-eyebrow {
+    font-size: 12px;
+  }
+
+  .brand-headline-block h1 {
+    font-size: 38px;
+  }
+
+  .brand-subtitle {
+    font-size: 16px;
+  }
+
+  .brand-pillar-pills {
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .brand-pillar-pills span {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .login-form-panel {
+    flex: 0 0 auto;
+    min-height: 40dvh;
+    justify-content: center;
+    margin-top: -20px;
+    border-radius: 24px 24px 0 0;
+    padding: 24px 20px 24px;
+    box-shadow: 0 -12px 32px rgba(2, 6, 23, 0.28);
+  }
+
+  .form-panel-head {
+    margin-bottom: 14px;
+  }
+
+  .form-panel-head h2 {
+    font-size: 20px;
+    margin-bottom: 4px;
+  }
+
+  .login-form {
+    gap: 12px;
+  }
+
+  .form-panel-footer {
+    margin-top: 14px;
+    padding-top: 12px;
+  }
+
+  .remember-nik-row,
+  .forgot-password-link {
+    min-height: 40px;
+  }
+
+  .field-action-btn {
+    width: 40px;
+    height: 40px;
   }
 }
 </style>

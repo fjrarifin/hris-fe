@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import ProfileSection from '../components/ProfileSection.vue'
+import { RouterLink } from 'vue-router'
 import {
   getStaffProfile,
   requestStaffProfilePhoneOtp,
@@ -16,11 +16,13 @@ const data = ref(null)
 const loading = ref(true)
 const errorMessage = ref('')
 const message = ref('')
+const activeTab = ref('work')
 const photoLoadFailed = ref(false)
 const selectedPhoto = ref(null)
 const photoPreviewUrl = ref('')
 const photoInput = ref(null)
 const photoModalOpen = ref(false)
+const contactModalOpen = ref(false)
 const uploadingPhoto = ref(false)
 const savingContact = ref(false)
 const requestingPhoneOtp = ref(false)
@@ -30,6 +32,14 @@ const contactForm = reactive({
   email: '',
   no_hp: '',
 })
+
+const tabs = [
+  { id: 'work', label: 'Pekerjaan' },
+  { id: 'personal', label: 'Data Pribadi' },
+  { id: 'family', label: 'Keluarga & Pendidikan' },
+  { id: 'payroll', label: 'Rekening & BPJS' },
+]
+
 const photoLocked = computed(() => data.value?.user?.can_change_photo === false)
 const emailLocked = computed(() => data.value?.user?.can_change_email === false)
 const phoneLocked = computed(() => data.value?.user?.can_change_phone === false)
@@ -39,9 +49,9 @@ const contactDirty = computed(
     contactForm.email !== (data.value?.user?.email || data.value?.employee?.email || '') ||
     contactForm.no_hp !== (data.value?.employee?.no_hp || ''),
 )
+
 const tenureDays = computed(() => {
   const joinDate = data.value?.employee?.join_date
-
   if (!joinDate) return null
 
   const start = new Date(joinDate)
@@ -53,6 +63,7 @@ const tenureDays = computed(() => {
 
   return Math.floor((today - start) / 86400000) + 1
 })
+
 const profileInitials = computed(() => {
   const name = data.value?.employee?.nama_karyawan || data.value?.user?.name || 'User'
 
@@ -67,7 +78,7 @@ const profileInitials = computed(() => {
 
 const workFields = computed(() => [
   { label: 'NIK', value: data.value?.employee?.nik },
-  { label: 'Nama', value: data.value?.employee?.nama_karyawan },
+  { label: 'Nama Lengkap', value: data.value?.employee?.nama_karyawan },
   {
     label: 'Jabatan',
     value: data.value?.employee?.jabatan || data.value?.employee?.posisi,
@@ -95,14 +106,12 @@ const personalFields = computed(() => [
   {
     label: 'Email',
     value: data.value?.user?.email || data.value?.employee?.email,
-    tooltip: emailLocked.value ? 'Email tidak bisa diganti kembali. Harap hubungi HRD.' : null,
+    note: emailLocked.value ? 'Terkunci (hubungi HRD untuk perubahan berikutnya)' : null,
   },
   {
     label: 'Nomor HP',
     value: data.value?.employee?.no_hp,
-    tooltip: phoneLocked.value
-      ? 'Nomor handphone tidak bisa diganti kembali. Harap hubungi HRD.'
-      : null,
+    note: phoneLocked.value ? 'Terkunci (hubungi HRD untuk perubahan berikutnya)' : null,
   },
   { label: 'Tempat Lahir', value: data.value?.employee?.tempat_lahir },
   {
@@ -173,6 +182,17 @@ const payrollFields = computed(() => [
   },
 ])
 
+const activeFields = computed(() => {
+  if (activeTab.value === 'personal') return personalFields.value
+  if (activeTab.value === 'family') return familyAndEducationFields.value
+  if (activeTab.value === 'payroll') return payrollFields.value
+  return workFields.value
+})
+
+const activeTabLabel = computed(
+  () => tabs.find((item) => item.id === activeTab.value)?.label || 'Pekerjaan',
+)
+
 async function loadProfile() {
   try {
     const response = await getStaffProfile()
@@ -206,7 +226,6 @@ function clearPhotoSelection() {
 
 function openPhotoModal() {
   if (photoLocked.value) return
-
   errorMessage.value = ''
   message.value = ''
   photoModalOpen.value = true
@@ -214,9 +233,22 @@ function openPhotoModal() {
 
 function closePhotoModal() {
   if (uploadingPhoto.value) return
-
   photoModalOpen.value = false
   clearPhotoSelection()
+}
+
+function openContactModal() {
+  if (contactLocked.value) return
+  errorMessage.value = ''
+  message.value = ''
+  assignContactForm()
+  contactModalOpen.value = true
+}
+
+function closeContactModal() {
+  if (savingContact.value) return
+  contactModalOpen.value = false
+  assignContactForm()
 }
 
 function choosePhoto(event) {
@@ -309,6 +341,7 @@ async function submitContact() {
     }
 
     assignContactForm()
+    contactModalOpen.value = false
     message.value = response.data.message
   } catch (error) {
     errorMessage.value = apiError(error, 'Kontak tidak dapat diperbarui.')
@@ -320,19 +353,13 @@ async function submitContact() {
 
 function handlePhotoError() {
   photoLoadFailed.value = true
-
-  if (!photoPreviewUrl.value) {
-    errorMessage.value =
-      'Data foto sudah tercatat, tetapi file foto tidak dapat ditampilkan. Silakan hubungi HR atau IT.'
-  }
 }
 
-function shown(value) {
+function displayValue(value) {
   if (value === null || value === undefined || value === '') {
     return '-'
   }
-
-  return String(value).toUpperCase()
+  return String(value)
 }
 
 function genderLabel(value) {
@@ -349,241 +376,346 @@ onBeforeUnmount(clearPhotoSelection)
 </script>
 
 <template>
-  <section class="recruitment-page space-y-6 p-4 sm:p-6 lg:p-8">
-    <div>
-      <h2 class="text-2xl font-semibold text-highlighted">Profil Karyawan</h2>
-      <p class="mt-1 text-sm text-muted">Informasi personal yang tercatat pada HRIS.</p>
-    </div>
+  <section class="ess-page space-y-5">
+    <header class="ess-header">
+      <div>
+        <h2 class="ess-title">Profil Saya</h2>
+        <p class="ess-subtitle">Data kepegawaian, kontak pribadi, dan keamanan akun Anda.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          v-if="!contactLocked && data"
+          type="button"
+          class="ess-secondary-btn"
+          @click="openContactModal"
+        >
+          <UIcon name="i-lucide-pencil" class="size-4 text-blue-700 dark:text-blue-400" />
+          <span>Ubah Kontak</span>
+        </button>
+        <RouterLink to="/account/change-password" class="ess-secondary-btn">
+          <UIcon name="i-lucide-key-round" class="size-4 text-muted" />
+          <span>Ubah Password</span>
+        </RouterLink>
+      </div>
+    </header>
 
     <AlertToastBridge :message="message" :error="errorMessage" />
-    <div v-if="loading" class="py-12 text-center text-sm text-muted">Memuat profil...</div>
 
-    <template v-if="!loading && data">
-      <UCard>
-        <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:items-center">
-          <div class="flex items-center gap-4">
-            <SecureImage
-              v-if="photoPreviewUrl || (data.user.photo_url && !photoLoadFailed)"
-              :src="photoPreviewUrl || data.user.photo_url"
-              :alt="data.employee.nama_karyawan"
-              class="size-20 rounded-full object-cover shrink-0"
-            />
-            <UAvatar v-else :text="profileInitials" size="2xl" color="primary" class="shrink-0" />
-            <div>
-              <h3 class="text-xl font-semibold text-highlighted">
-                {{ shown(data.employee.nama_karyawan) }}
-              </h3>
-              <p class="mt-1 text-sm text-muted">
-                {{ shown(data.employee.jabatan || data.employee.posisi) }} -
-                {{ shown(data.employee.departement || data.employee.divisi) }}
-              </p>
-              <div class="mt-3 flex flex-wrap items-center gap-2">
-                <UBadge color="primary" variant="subtle" :label="data.employee.nik" />
-                <UButton
-                  v-if="!photoLocked"
-                  size="xs"
-                  variant="soft"
-                  icon="i-lucide-camera"
-                  label="Perbarui Foto Profil"
-                  @click="openPhotoModal"
-                />
-              </div>
-            </div>
-          </div>
+    <div v-if="loading" class="ess-card px-5 py-14 text-center text-sm text-muted">
+      Memuat profil...
+    </div>
 
-          <div class="rounded-lg border border-primary/30 bg-primary/5 p-5 text-sm h-full">
-            <div class="flex items-start justify-between gap-4">
-              <div>
-                <p class="font-medium text-primary">Masa Kerja</p>
-                <p class="mt-2 text-4xl font-semibold text-highlighted">
-                  {{ tenureDays === null ? '-' : tenureDays.toLocaleString('id-ID') }}
-                  <span class="text-base font-medium text-muted">hari</span>
-                </p>
-              </div>
+    <template v-else-if="data">
+      <!-- Compact Horizontal Identity Card -->
+      <section class="ess-card p-5 sm:p-6">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex items-center gap-4 min-w-0">
+            <div class="relative shrink-0">
+              <SecureImage
+                v-if="photoPreviewUrl || (data.user.photo_url && !photoLoadFailed)"
+                :src="photoPreviewUrl || data.user.photo_url"
+                :alt="data.employee.nama_karyawan"
+                class="size-16 rounded-full object-cover ring-2 ring-default sm:size-20"
+                @error="handlePhotoError"
+              />
               <div
-                class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+                v-else
+                class="flex size-16 items-center justify-center rounded-full bg-blue-700 text-lg font-bold text-white sm:size-20 sm:text-xl"
               >
-                <UIcon name="i-lucide-award" class="size-6" />
+                {{ profileInitials }}
               </div>
+              <button
+                v-if="!photoLocked"
+                type="button"
+                aria-label="Perbarui foto profil"
+                class="absolute -bottom-1 -right-1 flex size-7 items-center justify-center rounded-full border border-default bg-default text-highlighted shadow-xs transition hover:border-blue-600 hover:text-blue-700"
+                @click="openPhotoModal"
+              >
+                <UIcon name="i-lucide-camera" class="size-3.5" />
+              </button>
             </div>
-            <p class="mt-3 text-sm text-muted">
-              Bergabung sejak {{ formatDate(data.employee.join_date) }}.
-            </p>
+
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="truncate text-base font-bold text-highlighted sm:text-lg">
+                  {{ displayValue(data.employee.nama_karyawan) }}
+                </h3>
+                <UBadge color="primary" variant="subtle" size="sm" :label="data.employee.nik" />
+              </div>
+              <p class="mt-0.5 truncate text-sm text-muted">
+                {{ displayValue(data.employee.jabatan || data.employee.posisi) }} ·
+                {{ displayValue(data.employee.departement || data.employee.divisi) }}
+              </p>
+              <p class="mt-1 truncate text-xs text-muted">
+                {{ displayValue(data.user.email || data.employee.email) }}
+                <span v-if="data.employee.no_hp"> · {{ data.employee.no_hp }}</span>
+              </p>
+            </div>
           </div>
+
+          <button
+            v-if="!photoLocked"
+            type="button"
+            class="ess-secondary-btn shrink-0 self-start sm:self-center"
+            @click="openPhotoModal"
+          >
+            <UIcon name="i-lucide-camera" class="size-4 text-blue-700 dark:text-blue-400" />
+            <span>Ganti Foto</span>
+          </button>
         </div>
-      </UCard>
+      </section>
 
-      <UCard v-if="!contactLocked" title="Ubah Kontak Pribadi">
-        <form class="space-y-4" @submit.prevent="submitContact">
-          <div>
-            <p class="text-sm text-muted">
-              Email dan nomor telepon dapat diubah sendiri maksimal 1 kali. Perubahan berikutnya
-              dibantu oleh HRD.
-            </p>
-          </div>
-
-          <div class="grid gap-4 md:grid-cols-2">
-            <label class="text-sm text-muted">
-              Email
-              <input
-                v-model="contactForm.email"
-                type="email"
-                class="mt-2 w-full rounded-lg border border-default bg-default p-2.5 text-highlighted disabled:cursor-not-allowed disabled:opacity-60"
-                :disabled="emailLocked || savingContact"
-              />
-              <span v-if="emailLocked" class="mt-1 block text-xs text-warning">
-                Email sudah pernah diubah. Hubungi HRD untuk perubahan berikutnya.
-              </span>
-            </label>
-            <label class="text-sm text-muted">
-              Nomor Telepon
-              <input
-                v-model="contactForm.no_hp"
-                type="text"
-                class="mt-2 w-full rounded-lg border border-default bg-default p-2.5 text-highlighted disabled:cursor-not-allowed disabled:opacity-60"
-                :disabled="phoneLocked || savingContact"
-              />
-              <span v-if="phoneLocked" class="mt-1 block text-xs text-warning">
-                Nomor telepon sudah pernah diubah. Hubungi HRD untuk perubahan berikutnya.
-              </span>
-            </label>
-            <label v-if="phoneOtpRequested" class="text-sm text-muted">
-              OTP Nomor Telepon Baru
-              <input
-                v-model="phoneOtp"
-                type="text"
-                inputmode="numeric"
-                maxlength="6"
-                class="mt-2 w-full rounded-lg border border-default bg-default p-2.5 text-highlighted"
-                placeholder="Masukkan 6 digit OTP WhatsApp"
-              />
-            </label>
-          </div>
-
-          <div class="flex gap-2">
-            <UButton
-              type="submit"
-              :label="
-                requestingPhoneOtp
-                  ? 'Mengirim OTP...'
-                  : phoneOtpRequested
-                    ? 'Verifikasi & Simpan'
-                    : 'Simpan Kontak'
-              "
-              icon="i-lucide-save"
-              :loading="savingContact"
-              :disabled="contactLocked || !contactDirty"
-            />
-            <UButton
-              type="button"
-              label="Batal"
-              color="neutral"
-              variant="outline"
-              :disabled="savingContact || !contactDirty"
-              @click="assignContactForm"
-            />
-          </div>
-        </form>
-      </UCard>
-
-      <div class="grid gap-5 xl:grid-cols-2">
-        <ProfileSection title="Informasi Pekerjaan" :fields="workFields" />
-        <ProfileSection title="Informasi Pribadi dan Kontak" :fields="personalFields" />
-        <ProfileSection title="Keluarga dan Pendidikan" :fields="familyAndEducationFields" />
-        <ProfileSection title="Rekening dan Kepesertaan" :fields="payrollFields" />
+      <!-- 3-Column Key Info Strip -->
+      <div class="ess-balance-strip">
+        <div class="ess-balance-cell">
+          <p class="ess-balance-value ess-balance-value--brand">
+            {{ tenureDays === null ? '-' : tenureDays.toLocaleString('id-ID') }}
+          </p>
+          <p class="ess-balance-label">Hari Masa Kerja</p>
+        </div>
+        <div class="ess-balance-cell">
+          <p class="text-sm font-bold text-highlighted sm:text-base">
+            {{ formatDate(data.employee.join_date) }}
+          </p>
+          <p class="ess-balance-label">Bergabung Sejak</p>
+        </div>
+        <div class="ess-balance-cell">
+          <p class="truncate text-sm font-bold text-highlighted sm:text-base">
+            {{ displayValue(data.employee.unit || data.employee.departement) }}
+          </p>
+          <p class="ess-balance-label">Unit / Departemen</p>
+        </div>
       </div>
 
+      <!-- Category Tabs -->
+      <div class="flex flex-wrap gap-2">
+        <button
+          v-for="item in tabs"
+          :key="item.id"
+          type="button"
+          :class="['ess-chip', activeTab === item.id && 'ess-chip--active']"
+          @click="activeTab = item.id"
+        >
+          {{ item.label }}
+        </button>
+      </div>
+
+      <!-- Active Tab Data Card -->
+      <section class="ess-card overflow-hidden">
+        <div class="border-b border-default px-5 py-3.5">
+          <h3 class="text-sm font-bold text-highlighted">{{ activeTabLabel }}</h3>
+        </div>
+        <dl class="grid divide-y divide-default md:grid-cols-2 md:divide-y-0">
+          <div
+            v-for="field in activeFields"
+            :key="field.label"
+            class="border-default px-5 py-3.5 md:border-b md:odd:border-r"
+          >
+            <dt class="text-xs font-medium text-muted">{{ field.label }}</dt>
+            <dd class="mt-1 break-words text-sm font-semibold text-highlighted">
+              {{ displayValue(field.value) }}
+            </dd>
+            <p v-if="field.note" class="mt-1 text-xs text-amber-700 dark:text-amber-400">
+              {{ field.note }}
+            </p>
+          </div>
+        </dl>
+      </section>
+
+      <!-- Contact Edit Modal -->
       <Teleport to="body">
         <div
-          v-if="photoModalOpen"
-          class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+          v-if="contactModalOpen"
+          class="ess-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Perbarui foto profil"
+          aria-label="Ubah Kontak Pribadi"
+          @click.self="closeContactModal"
         >
-          <button
-            type="button"
-            class="absolute inset-0 bg-slate-950/60"
-            aria-label="Tutup perbarui foto profil"
-            @click="closePhotoModal"
-          ></button>
-          <UCard class="relative w-full max-w-lg">
-            <div class="flex items-start justify-between gap-4">
+          <div class="ess-modal-panel">
+            <div class="ess-modal-header">
               <div>
-                <h3 class="text-lg font-semibold text-highlighted">Perbarui Foto Profil</h3>
-                <p class="mt-1 text-sm text-muted">
-                  Foto formal, wajah jelas, menghadap depan. Maks 5 MB.
+                <h3 class="text-base font-bold text-highlighted">Ubah Kontak Pribadi</h3>
+                <p class="text-xs text-muted">
+                  Email dan nomor HP dapat diubah sendiri maksimal 1 kali.
                 </p>
               </div>
               <UButton
                 color="neutral"
                 variant="ghost"
                 icon="i-lucide-x"
+                size="sm"
+                aria-label="Tutup"
+                :disabled="savingContact"
+                @click="closeContactModal"
+              />
+            </div>
+
+            <form class="ess-modal-body space-y-4" @submit.prevent="submitContact">
+              <label class="block text-sm font-medium text-toned">
+                Email
+                <input
+                  v-model="contactForm.email"
+                  type="email"
+                  class="ess-input mt-1.5 disabled:cursor-not-allowed disabled:opacity-60"
+                  :disabled="emailLocked || savingContact"
+                />
+                <span v-if="emailLocked" class="mt-1 block text-xs text-amber-700 dark:text-amber-400">
+                  Email sudah pernah diubah. Hubungi HRD untuk perubahan berikutnya.
+                </span>
+              </label>
+
+              <label class="block text-sm font-medium text-toned">
+                Nomor Telepon (WhatsApp)
+                <input
+                  v-model="contactForm.no_hp"
+                  type="text"
+                  class="ess-input mt-1.5 disabled:cursor-not-allowed disabled:opacity-60"
+                  :disabled="phoneLocked || savingContact"
+                />
+                <span v-if="phoneLocked" class="mt-1 block text-xs text-amber-700 dark:text-amber-400">
+                  Nomor telepon sudah pernah diubah. Hubungi HRD untuk perubahan berikutnya.
+                </span>
+              </label>
+
+              <label v-if="phoneOtpRequested" class="block text-sm font-medium text-toned">
+                OTP Nomor Telepon Baru
+                <input
+                  v-model="phoneOtp"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="6"
+                  class="ess-input mt-1.5"
+                  placeholder="Masukkan 6 digit OTP WhatsApp"
+                  required
+                />
+              </label>
+
+              <div class="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  class="ess-secondary-btn"
+                  :disabled="savingContact"
+                  @click="closeContactModal"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  class="ess-primary-btn"
+                  :disabled="contactLocked || !contactDirty || savingContact"
+                >
+                  <UIcon
+                    v-if="savingContact"
+                    name="i-lucide-loader-circle"
+                    class="size-4 animate-spin"
+                  />
+                  <span>
+                    {{
+                      requestingPhoneOtp
+                        ? 'Mengirim OTP...'
+                        : phoneOtpRequested
+                          ? 'Verifikasi & Simpan'
+                          : 'Simpan Kontak'
+                    }}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </Teleport>
+
+      <!-- Photo Update Modal -->
+      <Teleport to="body">
+        <div
+          v-if="photoModalOpen"
+          class="ess-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Perbarui Foto Profil"
+          @click.self="closePhotoModal"
+        >
+          <div class="ess-modal-panel">
+            <div class="ess-modal-header">
+              <div>
+                <h3 class="text-base font-bold text-highlighted">Perbarui Foto Profil</h3>
+                <p class="text-xs text-muted">
+                  Foto formal, wajah jelas, menghadap depan. Maksimal 5 MB (1x per 30 hari).
+                </p>
+              </div>
+              <UButton
+                color="neutral"
+                variant="ghost"
+                icon="i-lucide-x"
+                size="sm"
                 aria-label="Tutup"
                 :disabled="uploadingPhoto"
                 @click="closePhotoModal"
               />
             </div>
 
-            <form class="mt-5 space-y-4" @submit.prevent="submitPhoto">
+            <form class="ess-modal-body space-y-4" @submit.prevent="submitPhoto">
               <div class="flex items-center gap-4">
                 <SecureImage
                   v-if="photoPreviewUrl || (data.user.photo_url && !photoLoadFailed)"
                   :src="photoPreviewUrl || data.user.photo_url"
                   :alt="data.employee.nama_karyawan"
-                  class="size-20 shrink-0 rounded-full object-cover"
+                  class="size-16 shrink-0 rounded-full object-cover ring-2 ring-default"
                 />
-                <UAvatar
+                <div
                   v-else
-                  :text="profileInitials"
-                  size="2xl"
-                  color="primary"
-                  class="shrink-0"
-                />
-                <div class="min-w-0 text-sm">
-                  <p class="font-medium text-highlighted">
-                    {{ shown(data.employee.nama_karyawan) }}
+                  class="flex size-16 shrink-0 items-center justify-center rounded-full bg-blue-700 text-lg font-bold text-white"
+                >
+                  {{ profileInitials }}
+                </div>
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-bold text-highlighted">
+                    {{ displayValue(data.employee.nama_karyawan) }}
                   </p>
-                  <p class="mt-1 text-muted">{{ data.employee.nik }}</p>
-                  <p v-if="selectedPhoto" class="mt-2 truncate text-xs text-muted">
-                    Preview: {{ selectedPhoto.name }}
+                  <p class="text-xs text-muted">{{ data.employee.nik }}</p>
+                  <p v-if="selectedPhoto" class="mt-1 truncate text-xs text-blue-700 dark:text-blue-400">
+                    File dipilih: {{ selectedPhoto.name }}
                   </p>
                 </div>
               </div>
 
-              <div class="rounded-lg border border-default bg-elevated p-4 text-sm">
-                <p class="text-muted">
-                  Foto profil hanya dapat diganti 1 kali dalam jangka waktu 30 hari.
-                </p>
+              <label class="block text-sm font-medium text-toned">
+                Pilih Foto (PNG / JPG / JPEG)
                 <input
                   ref="photoInput"
                   type="file"
                   accept=".png,.jpg,.jpeg,image/png,image/jpeg"
-                  class="mt-4 block w-full text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:text-white"
+                  class="ess-input mt-1.5"
                   :disabled="photoLocked || uploadingPhoto"
                   @change="choosePhoto"
                 />
-              </div>
+              </label>
 
-              <div class="flex justify-end gap-2">
-                <UButton
+              <div class="flex justify-end gap-2 pt-2">
+                <button
                   type="button"
-                  label="Batal"
-                  color="neutral"
-                  variant="outline"
+                  class="ess-secondary-btn"
                   :disabled="uploadingPhoto"
                   @click="closePhotoModal"
-                />
-                <UButton
+                >
+                  Batal
+                </button>
+                <button
                   type="submit"
-                  label="Simpan Foto"
-                  icon="i-lucide-upload"
-                  :disabled="photoLocked || !selectedPhoto"
-                  :loading="uploadingPhoto"
-                />
+                  class="ess-primary-btn"
+                  :disabled="photoLocked || !selectedPhoto || uploadingPhoto"
+                >
+                  <UIcon
+                    v-if="uploadingPhoto"
+                    name="i-lucide-loader-circle"
+                    class="size-4 animate-spin"
+                  />
+                  <span>{{ uploadingPhoto ? 'Mengunggah...' : 'Simpan Foto' }}</span>
+                </button>
               </div>
             </form>
-          </UCard>
+          </div>
         </div>
       </Teleport>
     </template>

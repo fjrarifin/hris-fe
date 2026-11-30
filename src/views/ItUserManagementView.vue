@@ -292,19 +292,22 @@ onMounted(() => loadUsers())
 </script>
 
 <template>
-  <section class="space-y-6">
-    <div class="flex flex-col justify-between gap-3 lg:flex-row lg:items-end">
+  <section class="ess-page space-y-5">
+    <header class="ess-header">
       <div>
-        <h2 class="text-2xl font-semibold text-highlighted">Kelola User</h2>
-        <p class="mt-1 text-sm text-muted">
+        <h2 class="ess-title">Kelola User</h2>
+        <p class="ess-subtitle">
           Aktifkan, nonaktifkan, edit akun, dan reset batas perubahan user.
         </p>
       </div>
-      <div class="flex items-center gap-2">
-        <UButton icon="i-lucide-user-plus" label="Tambah User" @click="openCreateDialog" />
-        <UBadge color="primary" variant="subtle" :label="`${pagination.total || 0} user`" />
+      <div class="flex flex-wrap items-center gap-2">
+        <UBadge color="primary" variant="subtle" size="md" :label="`${pagination.total || 0} user`" />
+        <button type="button" class="ess-primary-btn" @click="openCreateDialog">
+          <UIcon name="i-lucide-user-plus" class="size-4" />
+          <span>Tambah User</span>
+        </button>
       </div>
-    </div>
+    </header>
 
     <AlertToastBridge :error="errorMessage" :message="successMessage" />
 
