@@ -98,7 +98,7 @@ onMounted(() => loadData())
       <div class="border-b border-slate-200 bg-slate-900 px-5 py-5 text-white sm:px-7">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3">
-            <img src="/hompimplay_icon.png" alt="Hompimplay" class="size-10 rounded-xl bg-white p-1 object-contain" />
+            <img src="/hris_logo.svg" alt="HRIS Logo" class="size-10 rounded-xl object-contain ring-1 ring-white/15" />
             <div>
               <p class="text-xs font-medium text-slate-300">HRIS &amp; General Affair Portal</p>
               <h1 class="text-lg font-bold tracking-tight sm:text-xl">

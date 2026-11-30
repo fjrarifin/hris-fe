@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { backendLogoUrl } from '../services/api'
+import { hrisLogoUrl } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
@@ -91,7 +91,7 @@ onMounted(() => {
       <div class="orb orb-desktop-3" />
 
       <header class="brand-row">
-        <img :src="backendLogoUrl" alt="HomPim Play Logo" class="brand-logo" />
+        <img :src="hrisLogoUrl" alt="HRIS Logo" class="brand-logo" />
         <div>
           <p class="brand-name">HomPim Play</p>
           <p class="brand-caption">HRIS Portal</p>
@@ -123,7 +123,7 @@ onMounted(() => {
         <img src="/icon.png" class="mobile-app-icon" alt="App Icon" />
         <span class="mobile-logo-name">Employee Self Service</span>
         <div class="mobile-logo-chip">
-          <img :src="backendLogoUrl" alt="Logo" class="mobile-logo-img" />
+          <img :src="hrisLogoUrl" alt="HRIS Logo" class="mobile-logo-img" />
         </div>
       </header>
 
@@ -305,9 +305,8 @@ onMounted(() => {
   height: 42px;
   border: 1px solid rgb(129 140 248 / 35%);
   border-radius: 10px;
-  background: rgb(129 140 248 / 15%);
-  object-fit: contain;
-  padding: 3px;
+  background: #0b162c;
+  object-fit: cover;
 }
 
 .brand-name {
@@ -373,8 +372,7 @@ onMounted(() => {
 .mobile-logo-img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  padding: 4px;
+  object-fit: cover;
 }
 
 .mobile-hero {

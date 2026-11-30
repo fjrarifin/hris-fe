@@ -3,6 +3,7 @@ import { beginMutation, finishMutation, isMutationRequest } from '../utils/reque
 
 export const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://10.20.10.70:8000'
 export const backendLogoUrl = `${backendUrl}/hompimplay_icon.png`
+export const hrisLogoUrl = `${import.meta.env.BASE_URL}hris_logo.svg`
 
 const api = axios.create({
   baseURL: `${backendUrl}/api`,

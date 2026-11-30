@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { backendLogoUrl } from '../services/api'
+import { hrisLogoUrl } from '../services/api'
 import { requestPasswordOtp, verifyPasswordOtp } from '../services/authService'
 
 const router = useRouter()
@@ -88,7 +88,7 @@ onUnmounted(() => {
   <main class="flex min-h-screen items-center justify-center bg-gray-50 p-4 dark:bg-gray-950">
     <UCard class="w-full max-w-md">
       <div class="mb-7 flex flex-col items-center text-center">
-        <img :src="backendLogoUrl" alt="HRIS Logo" class="mb-4 size-16 object-contain" />
+        <img :src="hrisLogoUrl" alt="HRIS Logo" class="mb-4 size-16 rounded-2xl object-contain" />
         <h1 class="text-xl font-semibold text-highlighted">Verifikasi OTP</h1>
         <p class="mt-2 text-sm text-muted">{{ statusMessage }}</p>
         <p class="mt-3 text-sm font-semibold text-primary">Berlaku dalam {{ timerText }}</p>

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { backendLogoUrl } from '../services/api'
+import { hrisLogoUrl } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { formatDateTime } from '../utils/formatters'
 
@@ -90,7 +90,7 @@ async function submit() {
   >
     <UCard class="w-full max-w-md">
       <div class="mb-7 flex flex-col items-center text-center">
-        <img :src="backendLogoUrl" alt="HRIS Logo" class="mb-4 size-16 object-contain" />
+        <img :src="hrisLogoUrl" alt="HRIS Logo" class="mb-4 size-16 rounded-2xl object-contain" />
         <h1 class="text-xl font-semibold text-highlighted">Ganti Password</h1>
         <p class="mt-2 text-sm text-muted">
           {{

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { backendLogoUrl } from '../services/api'
+import { hrisLogoUrl } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import SecureImage from './SecureImage.vue'
 const props = defineProps({
@@ -83,7 +83,7 @@ onBeforeUnmount(() => document.removeEventListener('click', handleOutsideClick))
   >
     <div class="flex items-center justify-between border-b border-slate-700/80 pb-4">
       <div class="flex items-center gap-3">
-        <img :src="backendLogoUrl" alt="HRIS Logo" class="size-10 rounded-xl object-contain" />
+        <img :src="hrisLogoUrl" alt="HRIS Logo" class="size-10 rounded-xl object-contain ring-1 ring-white/15" />
         <div>
           <p class="font-semibold text-white">HRIS</p>
           <p class="text-xs text-slate-300">{{ auth.user?.level_label || 'Portal' }}</p>
