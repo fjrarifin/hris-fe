@@ -170,14 +170,14 @@ onBeforeUnmount(() => {
                   {{ browserLabel }}
                 </span>
               </div>
-              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p class="mt-1 text-xs text-slate-600 dark:text-slate-300">
                 Tonton panduan singkat 16 detik ini. Setelah selesai, Anda otomatis diarahkan ke
-                <strong>ess.hompimplay.id</strong>.
+                <strong class="text-slate-900 dark:text-slate-100">ess.hompimplay.id</strong>.
               </p>
             </div>
             <button
               type="button"
-              class="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+              class="rounded-lg p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
               aria-label="Tutup panduan"
               @click="handleDismiss"
             >
@@ -189,9 +189,9 @@ onBeforeUnmount(() => {
             <!-- Chrome iOS Notice -->
             <div
               v-if="isChromeIos"
-              class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+              class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/60 dark:text-amber-100"
             >
-              <UIcon name="i-lucide-info" class="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <UIcon name="i-lucide-info" class="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-300" />
               <div class="space-y-1.5">
                 <p>
                   Anda terdeteksi menggunakan <strong>Chrome di iPhone</strong>. Untuk memasang
@@ -225,7 +225,7 @@ onBeforeUnmount(() => {
             <!-- Auto-Redirect Countdown Banner -->
             <div
               v-if="redirectCountdown > 0"
-              class="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-semibold text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-200"
+              class="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-semibold text-blue-800 dark:border-blue-500/40 dark:bg-blue-950/60 dark:text-blue-100"
             >
               <span>Mengalihkan ke ess.hompimplay.id dalam {{ redirectCountdown }} detik...</span>
               <button type="button" class="underline" @click="clearRedirectTimer">Batal</button>

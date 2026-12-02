@@ -52,7 +52,8 @@
   --hris-radius-lg: 16px;
 }
 
-.portal-dark {
+.portal-dark,
+.dark {
   --hris-canvas: #0b1120;
   --hris-surface: #131b2e;
   --hris-surface-subtle: #162036;
