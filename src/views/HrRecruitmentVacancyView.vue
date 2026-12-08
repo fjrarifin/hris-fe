@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   getHrVacancies,
   createHrVacancy,
@@ -308,6 +308,24 @@ function openEdit(record) {
 function closeModal() {
   showModal.value = false
 }
+
+let previousBodyOverflow = ''
+
+watch(showModal, (isOpen) => {
+  if (typeof document === 'undefined') return
+  if (isOpen) {
+    previousBodyOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+  } else {
+    document.body.style.overflow = previousBodyOverflow
+  }
+})
+
+onBeforeUnmount(() => {
+  if (typeof document !== 'undefined' && showModal.value) {
+    document.body.style.overflow = previousBodyOverflow
+  }
+})
 
 async function handleSubmit() {
   if (isSubmitting.value) return
@@ -1034,8 +1052,8 @@ onMounted(() => {
         aria-label="Tutup modal"
         @click="closeModal"
       />
-      <div class="ess-modal-panel relative max-h-[92vh] w-full max-w-5xl overflow-y-auto">
-        <div class="mb-4 flex items-start justify-between gap-4 border-b border-slate-200 pb-3 dark:border-slate-800">
+      <div class="ess-modal-panel relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden">
+        <div class="ess-modal-header items-start">
           <div>
             <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
               {{ isEditMode ? 'Edit Lowongan Kerja' : 'Tambah Lowongan Baru' }}
@@ -1047,7 +1065,8 @@ onMounted(() => {
           <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" @click="closeModal" />
         </div>
 
-        <form class="space-y-4" @submit.prevent="handleSubmit">
+        <form class="flex min-h-0 flex-1 flex-col overflow-hidden" @submit.prevent="handleSubmit">
+          <div class="ess-modal-body space-y-4">
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             <!-- KOLOM KIRI: Organisasi, Posisi & Atasan -->
             <div class="space-y-4">
@@ -1145,7 +1164,7 @@ onMounted(() => {
                       :class="form.hire_type === 'new_hire' ? 'bg-primary/10' : 'bg-muted/10'">
                       <UIcon name="i-lucide-user-plus" class="size-4" />
                     </div>
-                    <div>
+                    <div class="min-w-0">
                       <p class="text-xs font-semibold leading-tight">New Hire</p>
                       <p class="text-[10px] leading-tight opacity-70 mt-0.5">Rekrut karyawan baru</p>
                     </div>
@@ -1159,7 +1178,7 @@ onMounted(() => {
                       :class="form.hire_type === 'replacement' ? 'bg-amber-500/10' : 'bg-muted/10'">
                       <UIcon name="i-lucide-user-round-x" class="size-4" />
                     </div>
-                    <div>
+                    <div class="min-w-0">
                       <p class="text-xs font-semibold leading-tight">Replacement</p>
                       <p class="text-[10px] leading-tight opacity-70 mt-0.5">Menggantikan karyawan</p>
                     </div>
@@ -1417,12 +1436,12 @@ onMounted(() => {
 
               <!-- Pertanyaan Tambahan (Screening Questions) -->
               <div class="space-y-3 border-t border-default pt-4">
-                <div class="flex items-center justify-between">
-                  <div>
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0">
                     <h4 class="text-xs font-bold text-main">Pertanyaan Tambahan Lowongan (Screening Questions)</h4>
                     <p class="text-[0.7rem] text-muted">Pertanyaan khusus yang diisi kandidat saat melamar lowongan ini.</p>
                   </div>
-                  <UButton type="button" size="xs" color="primary" variant="soft" icon="i-heroicons-plus" label="Tambah Pertanyaan" @click="addCustomQuestion" />
+                  <UButton type="button" size="xs" color="primary" variant="soft" icon="i-heroicons-plus" label="Tambah Pertanyaan" class="shrink-0" @click="addCustomQuestion" />
                 </div>
 
                 <div v-if="!form.custom_questions || !form.custom_questions.length" class="rounded-lg border border-dashed border-default p-3 text-center text-xs text-muted">
@@ -1462,9 +1481,10 @@ onMounted(() => {
               </div>
             </div>
           </div>
+          </div>
 
           <!-- Footer -->
-          <div class="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <div class="flex shrink-0 justify-end gap-2 border-t border-slate-200 px-5 py-4 dark:border-slate-800">
             <UButton type="button" label="Batal" color="neutral" variant="ghost" @click="closeModal" />
             <UButton type="submit" :label="isEditMode ? 'Simpan Perubahan' : 'Buat Lowongan'" :loading="isSubmitting" />
           </div>
