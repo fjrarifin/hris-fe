@@ -1,9 +1,11 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import EmployeeSelect from '../components/EmployeeSelect.vue'
 import {
   getHrRecruitmentRequests,
   getHrRecruitmentRequestOptions,
+  createHrRecruitmentRequest,
   decideHrRecruitmentRequest,
   updateHrRecruitmentRequestHiring,
   getHrVacancies,
@@ -12,8 +14,12 @@ import { apiError, formatDate } from '../utils/formatters'
 
 const records = ref([])
 const vacancies = ref([])
+const allVacancies = ref([])
 const recruiters = ref([])
 const allEmployees = ref([])
+const positionTitles = ref([])
+const departments = ref([])
+const units = ref([])
 const search = ref('')
 const filterStatus = ref('all')
 const filterHiringStatus = ref('all')
@@ -23,10 +29,39 @@ const errorMessage = ref('')
 const isSubmitting = ref(false)
 const loading = ref(false)
 
+const manualDialogOpen = ref(false)
 const decideDialogOpen = ref(false)
 const hiringDialogOpen = ref(false)
 const detailDialogOpen = ref(false)
 const selectedRecord = ref(null)
+const manualSubordinateSearch = ref('')
+
+const manualForm = reactive({
+  input_mode: 'manual_record',
+  requester_nik: '',
+  title: '',
+  department: '',
+  unit: '',
+  quantity: 1,
+  hiring_type: 'new_hiring',
+  replaced_employee_nik: '',
+  replaced_employee_name: '',
+  replaced_employee_position: '',
+  employment_status: 'pkwt',
+  direct_report_nik: '',
+  direct_report_name: '',
+  subordinates: [],
+  requires_gm: false,
+  request_date: '',
+  start_date: '',
+  finished_date: '',
+  hiring_status: 'ongoing',
+  pic_hiring_nik: '',
+  vacancy_link_mode: 'none',
+  vacancy_id: '',
+  description: '',
+  hrd_notes: '',
+})
 
 const decideForm = reactive({
   id: null,
@@ -56,6 +91,55 @@ const hiringForm = reactive({
 })
 
 const formControlClass = 'ess-input'
+
+const employeeOptions = computed(() =>
+  allEmployees.value.map((emp) => ({
+    ...emp,
+    posisi: emp.posisi_title || emp.jabatan || '',
+  })),
+)
+
+const departmentOptions = computed(() => {
+  const items = new Set([
+    ...departments.value,
+    ...allEmployees.value.map((e) => e.departement).filter(Boolean),
+  ])
+  if (manualForm.department) items.add(manualForm.department)
+  return [...items].sort((a, b) => a.localeCompare(b))
+})
+
+const unitOptions = computed(() => {
+  const items = new Set([
+    ...units.value,
+    ...allEmployees.value.map((e) => e.unit).filter(Boolean),
+  ])
+  if (manualForm.unit) items.add(manualForm.unit)
+  return [...items].sort((a, b) => a.localeCompare(b))
+})
+
+const availableManualSubordinates = computed(() => {
+  const selectedNiks = new Set(manualForm.subordinates.map((s) => s.nik))
+  const keyword = manualSubordinateSearch.value.trim().toLowerCase()
+  return allEmployees.value.filter((emp) => {
+    if (selectedNiks.has(emp.nik)) return false
+    if (!keyword) return true
+    return (
+      (emp.nama_karyawan || '').toLowerCase().includes(keyword) ||
+      (emp.nik || '').toLowerCase().includes(keyword) ||
+      (emp.posisi_title || emp.jabatan || '').toLowerCase().includes(keyword)
+    )
+  })
+})
+
+function toDateInput(value) {
+  if (!value) return ''
+  return String(value).slice(0, 10)
+}
+
+function todayYmd() {
+  const now = new Date()
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+}
 
 const stats = computed(() => {
   const total = records.value.length
@@ -97,9 +181,13 @@ async function load() {
       getHrRecruitmentRequestOptions(),
     ])
     records.value = reqsRes.data
-    vacancies.value = vacsRes.data.filter((v) => v.status === 'open')
+    allVacancies.value = vacsRes.data || []
+    vacancies.value = allVacancies.value.filter((v) => v.status === 'open')
     recruiters.value = optsRes.data.recruiters || []
     allEmployees.value = optsRes.data.all_employees || []
+    positionTitles.value = optsRes.data.position_titles || []
+    departments.value = optsRes.data.departments || []
+    units.value = optsRes.data.units || []
   } catch (error) {
     errorMessage.value = apiError(error)
   } finally {
@@ -117,6 +205,171 @@ function closeDetailDialog() {
   selectedRecord.value = null
 }
 
+function openManualDialog() {
+  Object.assign(manualForm, {
+    input_mode: 'manual_record',
+    requester_nik: '',
+    title: '',
+    department: '',
+    unit: '',
+    quantity: 1,
+    hiring_type: 'new_hiring',
+    replaced_employee_nik: '',
+    replaced_employee_name: '',
+    replaced_employee_position: '',
+    employment_status: 'pkwt',
+    direct_report_nik: '',
+    direct_report_name: '',
+    subordinates: [],
+    requires_gm: false,
+    request_date: todayYmd(),
+    start_date: '',
+    finished_date: '',
+    hiring_status: 'ongoing',
+    pic_hiring_nik: '',
+    vacancy_link_mode: 'none',
+    vacancy_id: '',
+    description: '',
+    hrd_notes: '',
+  })
+  manualSubordinateSearch.value = ''
+  errorMessage.value = ''
+  manualDialogOpen.value = true
+}
+
+function closeManualDialog() {
+  manualDialogOpen.value = false
+}
+
+watch(
+  () => manualForm.input_mode,
+  (mode) => {
+    if (mode === 'approval_flow' && manualForm.vacancy_link_mode === 'new') {
+      manualForm.vacancy_link_mode = 'none'
+    }
+  },
+)
+
+watch(
+  () => manualForm.hiring_type,
+  (type) => {
+    if (type !== 'replacement') {
+      manualForm.replaced_employee_nik = ''
+      manualForm.replaced_employee_name = ''
+      manualForm.replaced_employee_position = ''
+    }
+  },
+)
+
+function onManualRequesterChange(nik, emp) {
+  if (!emp) return
+  if (emp.departement) {
+    manualForm.department = emp.departement
+  }
+  if (emp.unit) {
+    manualForm.unit = emp.unit
+  }
+  if (!manualForm.direct_report_nik) {
+    manualForm.direct_report_nik = emp.nik
+    manualForm.direct_report_name = emp.nama_karyawan || ''
+  }
+}
+
+function onManualReplacedEmployeeChange(nik, emp) {
+  if (emp) {
+    manualForm.replaced_employee_name = emp.nama_karyawan || ''
+    manualForm.replaced_employee_position = emp.posisi_title || emp.jabatan || '-'
+  } else {
+    manualForm.replaced_employee_name = ''
+    manualForm.replaced_employee_position = ''
+  }
+}
+
+function onManualDirectReportChange(nik, emp) {
+  manualForm.direct_report_name = emp ? emp.nama_karyawan || '' : ''
+}
+
+function addManualSubordinate(emp) {
+  if (!manualForm.subordinates.some((s) => s.nik === emp.nik)) {
+    manualForm.subordinates.push({
+      nik: emp.nik,
+      nama_karyawan: emp.nama_karyawan,
+      posisi: emp.posisi_title || emp.jabatan || '-',
+    })
+  }
+  manualSubordinateSearch.value = ''
+}
+
+function removeManualSubordinate(nik) {
+  manualForm.subordinates = manualForm.subordinates.filter((s) => s.nik !== nik)
+}
+
+async function submitManualRequest() {
+  if (isSubmitting.value) return
+  message.value = ''
+  errorMessage.value = ''
+
+  if (!manualForm.requester_nik) {
+    errorMessage.value = 'Pilih pengaju / user pemohon terlebih dahulu.'
+    return
+  }
+  if (manualForm.hiring_type === 'replacement' && !manualForm.replaced_employee_nik) {
+    errorMessage.value = 'Pilih karyawan yang digantikan untuk jenis Replacement.'
+    return
+  }
+  if (manualForm.vacancy_link_mode === 'existing' && !manualForm.vacancy_id) {
+    errorMessage.value = 'Pilih lowongan kerja yang ingin dihubungkan.'
+    return
+  }
+
+  isSubmitting.value = true
+  try {
+    const isManualRecord = manualForm.input_mode === 'manual_record'
+    const payload = {
+      input_mode: manualForm.input_mode,
+      requester_nik: manualForm.requester_nik,
+      title: manualForm.title.trim(),
+      department: manualForm.department,
+      unit: manualForm.unit,
+      quantity: Number(manualForm.quantity) || 1,
+      hiring_type: manualForm.hiring_type,
+      replaced_employee_nik:
+        manualForm.hiring_type === 'replacement' ? manualForm.replaced_employee_nik : null,
+      employment_status: manualForm.employment_status,
+      direct_report_nik: manualForm.direct_report_nik || null,
+      subordinates: manualForm.subordinates.map((s) => ({
+        nik: s.nik,
+        nama_karyawan: s.nama_karyawan,
+        posisi: s.posisi,
+      })),
+      requires_gm: Boolean(manualForm.requires_gm),
+      request_date: manualForm.request_date || todayYmd(),
+      start_date: manualForm.start_date || null,
+      finished_date: isManualRecord ? manualForm.finished_date || null : null,
+      hiring_status: isManualRecord ? manualForm.hiring_status : 'pending',
+      pic_hiring_nik: manualForm.pic_hiring_nik || null,
+      vacancy_link_mode: isManualRecord
+        ? manualForm.vacancy_link_mode
+        : manualForm.vacancy_link_mode === 'existing'
+          ? 'existing'
+          : 'none',
+      vacancy_id:
+        manualForm.vacancy_link_mode === 'existing' ? manualForm.vacancy_id || null : null,
+      description: manualForm.description || null,
+      hrd_notes: manualForm.hrd_notes || null,
+    }
+
+    const response = await createHrRecruitmentRequest(payload)
+    message.value = response.data.message || 'Pengajuan manpower manual berhasil disimpan.'
+    closeManualDialog()
+    await load()
+  } catch (error) {
+    errorMessage.value = apiError(error)
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
 function openDecideDialog(item) {
   Object.assign(decideForm, {
     id: item.id,
@@ -128,8 +381,8 @@ function openDecideDialog(item) {
     vacancy_link_mode: 'new',
     vacancy_id: item.vacancy_id || '',
     pic_hiring_nik: item.pic_hiring_nik || '',
-    start_date: item.start_date || '',
-    finished_date: item.finished_date || '',
+    start_date: toDateInput(item.start_date),
+    finished_date: toDateInput(item.finished_date),
   })
   decideDialogOpen.value = true
 }
@@ -174,8 +427,8 @@ function openHiringDialog(item) {
     title: item.title,
     hiring_status: item.hiring_status || 'ongoing',
     pic_hiring_nik: item.pic_hiring_nik || '',
-    start_date: item.start_date || '',
-    finished_date: item.finished_date || '',
+    start_date: toDateInput(item.start_date),
+    finished_date: toDateInput(item.finished_date),
     hrd_notes: item.hrd_notes || '',
     vacancy_id: item.vacancy_id || '',
     vacancy_link_mode: 'none',
@@ -276,9 +529,13 @@ onMounted(load)
           <UIcon name="i-lucide-chart-no-axes-combined" class="size-4" />
           <span>Dashboard</span>
         </RouterLink>
-        <button type="button" class="ess-primary-btn" :disabled="loading" @click="load">
+        <button type="button" class="ess-secondary-btn" :disabled="loading" @click="load">
           <UIcon name="i-lucide-refresh-cw" class="size-4" :class="{ 'animate-spin': loading }" />
           <span>Perbarui</span>
+        </button>
+        <button type="button" class="ess-primary-btn" @click="openManualDialog">
+          <UIcon name="i-lucide-plus" class="size-4" />
+          <span>Input Manual</span>
         </button>
       </div>
     </header>
@@ -684,6 +941,21 @@ onMounted(load)
                 <span class="block text-slate-500 dark:text-slate-400">PIC Rekrutmen (HR)</span>
                 <strong class="text-slate-900 dark:text-slate-100">{{ selectedRecord.pic_hiring_name || 'Belum di-assign' }}</strong>
               </div>
+              <div>
+                <span class="block text-slate-500 dark:text-slate-400">Tanggal Pengajuan</span>
+                <strong class="text-slate-900 dark:text-slate-100">
+                  {{ formatDate(selectedRecord.request_date || selectedRecord.created_at) }}
+                </strong>
+              </div>
+              <div>
+                <span class="block text-slate-500 dark:text-slate-400">Target / Selesai</span>
+                <strong class="text-slate-900 dark:text-slate-100">
+                  {{ selectedRecord.start_date ? formatDate(selectedRecord.start_date) : '-' }}
+                  <span v-if="selectedRecord.finished_date" class="text-emerald-600 dark:text-emerald-400">
+                    → {{ formatDate(selectedRecord.finished_date) }}
+                  </span>
+                </strong>
+              </div>
             </div>
             <div
               v-if="selectedRecord.subordinates && selectedRecord.subordinates.length > 0"
@@ -955,6 +1227,448 @@ onMounted(load)
             <button type="button" class="ess-secondary-btn" @click="closeHiringDialog">Batal</button>
             <button type="submit" class="ess-primary-btn" :disabled="isSubmitting">
               {{ isSubmitting ? 'Menyimpan...' : 'Simpan Perubahan' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Manual Input Dialog -->
+    <div
+      v-if="manualDialogOpen"
+      class="ess-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Input Manual Manpower Request"
+    >
+      <button type="button" class="absolute inset-0" aria-label="Tutup" @click="closeManualDialog" />
+      <div class="ess-modal-panel relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden">
+        <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-3 dark:border-slate-800">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
+              Input Manual Pengajuan Manpower
+            </h3>
+            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Catat proses hiring yang sudah berjalan/backdate atau ajukan atas nama user pemohon.
+            </p>
+          </div>
+          <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" @click="closeManualDialog" />
+        </div>
+
+        <form class="mt-4 flex flex-1 flex-col overflow-hidden" @submit.prevent="submitManualRequest">
+          <div class="max-h-[68vh] space-y-4 overflow-y-auto pr-1">
+            <!-- 1. Mode Pencatatan -->
+            <div class="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+              <label class="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                Mode Input HRD
+              </label>
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label
+                  class="flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition"
+                  :class="
+                    manualForm.input_mode === 'manual_record'
+                      ? 'border-blue-500 bg-blue-50/70 text-slate-900 dark:border-blue-400 dark:bg-blue-500/15 dark:text-slate-100'
+                      : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                  "
+                >
+                  <input
+                    v-model="manualForm.input_mode"
+                    type="radio"
+                    value="manual_record"
+                    class="mt-0.5 accent-blue-600"
+                  />
+                  <span class="text-xs">
+                    <strong class="block">Catat Langsung (Tanpa Approval WA)</strong>
+                    <span class="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">
+                      Untuk hiring yang sudah berjalan, sudah selesai, atau sudah disetujui offline.
+                    </span>
+                  </span>
+                </label>
+                <label
+                  class="flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition"
+                  :class="
+                    manualForm.input_mode === 'approval_flow'
+                      ? 'border-amber-500 bg-amber-50/70 text-slate-900 dark:border-amber-400 dark:bg-amber-500/15 dark:text-slate-100'
+                      : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                  "
+                >
+                  <input
+                    v-model="manualForm.input_mode"
+                    type="radio"
+                    value="approval_flow"
+                    class="mt-0.5 accent-amber-600"
+                  />
+                  <span class="text-xs">
+                    <strong class="block">Ajukan &amp; Kirim Approval WA</strong>
+                    <span class="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">
+                      Input mewakili user/leader dan jalankan alur approval WA (Manager → GM → HRBP).
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <!-- 2. Pengaju / User Pemohon -->
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Pengaju / User Pemohon <span class="text-rose-500">*</span>
+              </label>
+              <EmployeeSelect
+                v-model="manualForm.requester_nik"
+                :employees="employeeOptions"
+                placeholder="Cari & pilih nama pengaju / atasan pemohon..."
+                @change="onManualRequesterChange"
+              />
+              <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                Departemen, unit, dan direct report otomatis terisi mengikuti data pengaju (tetap bisa diubah).
+              </p>
+            </div>
+
+            <!-- 3. Jenis Kebutuhan -->
+            <div class="space-y-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-800/30">
+              <label class="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                Jenis Kebutuhan (Hiring Type)
+              </label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <label
+                  class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition"
+                  :class="
+                    manualForm.hiring_type === 'new_hiring'
+                      ? 'border-blue-500 bg-blue-50 font-semibold text-blue-700 dark:border-blue-400 dark:bg-blue-500/15 dark:text-blue-300'
+                      : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                  "
+                >
+                  <input
+                    v-model="manualForm.hiring_type"
+                    type="radio"
+                    value="new_hiring"
+                    class="accent-blue-600"
+                  />
+                  <span>New Hiring (Posisi Baru)</span>
+                </label>
+                <label
+                  class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition"
+                  :class="
+                    manualForm.hiring_type === 'replacement'
+                      ? 'border-amber-500 bg-amber-50 font-semibold text-amber-700 dark:border-amber-400 dark:bg-amber-500/15 dark:text-amber-300'
+                      : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                  "
+                >
+                  <input
+                    v-model="manualForm.hiring_type"
+                    type="radio"
+                    value="replacement"
+                    class="accent-amber-600"
+                  />
+                  <span>Replacement (Penggantian)</span>
+                </label>
+              </div>
+
+              <div v-if="manualForm.hiring_type === 'replacement'" class="space-y-2 border-t border-slate-200 pt-2.5 dark:border-slate-700">
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Karyawan yang Digantikan <span class="text-rose-500">*</span>
+                </label>
+                <EmployeeSelect
+                  v-model="manualForm.replaced_employee_nik"
+                  :employees="employeeOptions"
+                  placeholder="Cari karyawan yang digantikan..."
+                  @change="onManualReplacedEmployeeChange"
+                />
+                <div
+                  v-if="manualForm.replaced_employee_name"
+                  class="flex flex-wrap gap-4 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                >
+                  <div>
+                    <span class="block text-[11px] text-slate-500">Nama</span>
+                    <strong class="text-slate-900 dark:text-slate-100">{{ manualForm.replaced_employee_name }}</strong>
+                  </div>
+                  <div>
+                    <span class="block text-[11px] text-slate-500">Posisi Terakhir</span>
+                    <strong class="text-slate-900 dark:text-slate-100">{{ manualForm.replaced_employee_position || '-' }}</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Posisi, Status Kerja, Dept, Unit, Qty -->
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Nama Posisi / Jabatan <span class="text-rose-500">*</span>
+                </label>
+                <input
+                  v-model="manualForm.title"
+                  type="text"
+                  list="manual-position-titles"
+                  required
+                  placeholder="Pilih atau ketik nama posisi..."
+                  :class="formControlClass"
+                />
+                <datalist id="manual-position-titles">
+                  <option v-for="title in positionTitles" :key="title" :value="title" />
+                </datalist>
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Status Hubungan Kerja <span class="text-rose-500">*</span>
+                </label>
+                <select v-model="manualForm.employment_status" required :class="formControlClass">
+                  <option value="pkwt">PKWT (Kontrak)</option>
+                  <option value="casual">Casual (Pekerja Harian/Lepas)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Departemen <span class="text-rose-500">*</span>
+                </label>
+                <select v-model="manualForm.department" required :class="formControlClass">
+                  <option value="">Pilih departemen...</option>
+                  <option v-for="dept in departmentOptions" :key="dept" :value="dept">{{ dept }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Unit <span class="text-rose-500">*</span>
+                </label>
+                <select v-model="manualForm.unit" required :class="formControlClass">
+                  <option value="">Pilih unit...</option>
+                  <option v-for="unit in unitOptions" :key="unit" :value="unit">{{ unit }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Jumlah Orang (Qty) <span class="text-rose-500">*</span>
+                </label>
+                <input
+                  v-model.number="manualForm.quantity"
+                  type="number"
+                  min="1"
+                  required
+                  :class="formControlClass"
+                />
+              </div>
+            </div>
+
+            <!-- 5. Pelaporan & Tanggal -->
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Direct Report (Atasan Langsung)
+                </label>
+                <EmployeeSelect
+                  v-model="manualForm.direct_report_nik"
+                  :employees="employeeOptions"
+                  placeholder="Pilih atasan langsung (opsional)..."
+                  @change="onManualDirectReportChange"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Tanggal Pengajuan (Bisa Backdate)
+                </label>
+                <input v-model="manualForm.request_date" type="date" :class="formControlClass" />
+              </div>
+            </div>
+
+            <!-- Subordinates (Opsional) -->
+            <div class="space-y-2 rounded-xl border border-slate-200 bg-slate-50/40 p-3 dark:border-slate-800 dark:bg-slate-800/30">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Subordinate / Bawahan Posisi Ini (Opsional)
+                </label>
+                <span class="text-[11px] text-slate-500">{{ manualForm.subordinates.length }} dipilih</span>
+              </div>
+              <div
+                v-if="manualForm.subordinates.length"
+                class="flex flex-wrap gap-1.5 rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900"
+              >
+                <span
+                  v-for="sub in manualForm.subordinates"
+                  :key="sub.nik"
+                  class="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300"
+                >
+                  {{ sub.nama_karyawan }} ({{ sub.posisi }})
+                  <button
+                    type="button"
+                    class="ml-0.5 hover:text-rose-600"
+                    @click="removeManualSubordinate(sub.nik)"
+                  >
+                    &times;
+                  </button>
+                </span>
+              </div>
+              <div class="relative">
+                <input
+                  v-model="manualSubordinateSearch"
+                  type="text"
+                  placeholder="Cari nama/NIK karyawan untuk ditambahkan sebagai bawahan..."
+                  :class="formControlClass"
+                />
+                <div
+                  v-if="manualSubordinateSearch.trim() && availableManualSubordinates.length"
+                  class="absolute left-0 right-0 z-30 mt-1 max-h-40 overflow-y-auto rounded-lg border border-slate-200 bg-white text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900"
+                >
+                  <button
+                    v-for="emp in availableManualSubordinates.slice(0, 10)"
+                    :key="emp.nik"
+                    type="button"
+                    class="flex w-full items-center justify-between border-b border-slate-100 px-3 py-2 text-left hover:bg-slate-50 last:border-b-0 dark:border-slate-800 dark:hover:bg-slate-800"
+                    @click="addManualSubordinate(emp)"
+                  >
+                    <span>
+                      <strong class="text-slate-900 dark:text-slate-100">{{ emp.nama_karyawan }}</strong>
+                      <span class="ml-1 text-slate-500">({{ emp.posisi_title || emp.jabatan || '-' }})</span>
+                    </span>
+                    <span class="text-[11px] text-slate-400">{{ emp.departement || '-' }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Checkbox GM -->
+            <label
+              for="manual_requires_gm"
+              class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs select-none dark:border-slate-800 dark:bg-slate-800/40"
+            >
+              <input
+                id="manual_requires_gm"
+                v-model="manualForm.requires_gm"
+                type="checkbox"
+                class="mt-0.5 h-4 w-4 rounded accent-blue-600"
+              />
+              <span>
+                <strong class="block text-slate-900 dark:text-slate-100">
+                  Sertakan Persetujuan General Manager (GM)
+                </strong>
+                <span class="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">
+                  {{
+                    manualForm.input_mode === 'approval_flow'
+                      ? 'Aktifkan jika posisi ini membutuhkan approval WA dari GM sebelum masuk ke Manager HRBP.'
+                      : 'Tandai jika posisi ini termasuk dalam persetujuan GM pada catatan histori.'
+                  }}
+                </span>
+              </span>
+            </label>
+
+            <!-- 6. Operasional Hiring & Link Lowongan -->
+            <div class="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+              <p class="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                Operasional Hiring &amp; Integrasi Lowongan
+              </p>
+
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div v-if="manualForm.input_mode === 'manual_record'">
+                  <label class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                    Status Operasional Hiring
+                  </label>
+                  <select v-model="manualForm.hiring_status" :class="formControlClass">
+                    <option value="ongoing">Ongoing (Sedang Berjalan / Sourcing)</option>
+                    <option value="accepted">Accepted (Disetujui / Siap Diproses)</option>
+                    <option value="hired">Hired (Sudah Terpenuhi)</option>
+                    <option value="canceled">Canceled (Dibatalkan)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                    PIC Recruiter (HR)
+                  </label>
+                  <select v-model="manualForm.pic_hiring_nik" :class="formControlClass">
+                    <option value="">-- Belum Ditugaskan --</option>
+                    <option v-for="r in recruiters" :key="r.nik" :value="r.nik">
+                      {{ r.nama_karyawan }} ({{ r.posisi_title || r.jabatan || 'HR' }})
+                    </option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                    Target / Tanggal Mulai Hiring
+                  </label>
+                  <input v-model="manualForm.start_date" type="date" :class="formControlClass" />
+                </div>
+                <div v-if="manualForm.input_mode === 'manual_record'">
+                  <label class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                    Tanggal Selesai (Opsional)
+                  </label>
+                  <input v-model="manualForm.finished_date" type="date" :class="formControlClass" />
+                </div>
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                  Link Lowongan Kerja
+                </label>
+                <select v-model="manualForm.vacancy_link_mode" :class="formControlClass">
+                  <option value="none">Belum dihubungkan ke lowongan</option>
+                  <option value="existing">Hubungkan ke lowongan yang sudah ada</option>
+                  <option v-if="manualForm.input_mode === 'manual_record'" value="new">
+                    Buat lowongan baru otomatis
+                  </option>
+                </select>
+              </div>
+
+              <div v-if="manualForm.vacancy_link_mode === 'existing'">
+                <label class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                  Pilih Lowongan Kerja <span class="text-rose-500">*</span>
+                </label>
+                <select v-model="manualForm.vacancy_id" required :class="formControlClass">
+                  <option value="">Pilih lowongan...</option>
+                  <option v-for="v in allVacancies" :key="v.id" :value="v.id">
+                    #{{ v.id }} {{ v.title }} ({{ v.department || 'Tanpa Dept' }}) [{{ (v.status || 'open').toUpperCase() }}]
+                  </option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 7. Deskripsi & Catatan HRD -->
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Justifikasi / Deskripsi Kebutuhan
+                </label>
+                <textarea
+                  v-model="manualForm.description"
+                  rows="3"
+                  placeholder="Alasan penambahan / penggantian posisi dan ringkasan tugas..."
+                  :class="formControlClass"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Catatan HRD
+                </label>
+                <textarea
+                  v-model="manualForm.hrd_notes"
+                  rows="3"
+                  placeholder="Contoh: Rekap manual proses hiring yang sudah berjalan sejak bulan lalu..."
+                  :class="formControlClass"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 flex justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+            <button type="button" class="ess-secondary-btn" @click="closeManualDialog">Batal</button>
+            <button type="submit" class="ess-primary-btn" :disabled="isSubmitting">
+              <UIcon
+                :name="manualForm.input_mode === 'approval_flow' ? 'i-lucide-send' : 'i-lucide-check'"
+                class="size-4"
+              />
+              <span>
+                {{
+                  isSubmitting
+                    ? 'Menyimpan...'
+                    : manualForm.input_mode === 'approval_flow'
+                      ? 'Ajukan & Kirim Approval'
+                      : 'Simpan Catatan Manual'
+                }}
+              </span>
             </button>
           </div>
         </form>

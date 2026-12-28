@@ -593,6 +593,10 @@ export function getHrRecruitmentRequestOptions() {
   return api.get('/hr/recruitment/requests/options')
 }
 
+export function createHrRecruitmentRequest(payload) {
+  return api.post('/hr/recruitment/requests', payload)
+}
+
 export function decideHrRecruitmentRequest(id, payload) {
   return api.post(`/hr/recruitment/requests/${id}/decide`, payload)
 }
