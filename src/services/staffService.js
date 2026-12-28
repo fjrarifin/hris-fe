@@ -104,6 +104,10 @@ export function decideStaffApproval(type, id, payload) {
   return api.post(`/staff/approvals/${type}/${id}`, payload)
 }
 
+export function getSelfieApprovalPhoto(id) {
+  return api.get(`/staff/approvals/selfie-attendance/${id}/photo`, { responseType: 'blob' })
+}
+
 export function getOvertime() {
   return api.get('/staff/overtime')
 }
@@ -185,6 +189,14 @@ export function downloadTeamAttendanceReport(params) {
     params,
     responseType: 'blob',
   })
+}
+
+export function getTeamAttendanceLogLocation(logId) {
+  return api.get(`/staff/team-attendances/logs/${logId}/location`)
+}
+
+export function getTeamAttendanceLogPhoto(logId) {
+  return api.get(`/staff/team-attendances/logs/${logId}/photo`, { responseType: 'blob' })
 }
 
 export function getStaffKpiTemplates() {

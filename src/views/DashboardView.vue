@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import AttendanceScanEvidenceModal from '../components/AttendanceScanEvidenceModal.vue'
 import StatCard from '../components/StatCard.vue'
 import { getHrDashboard } from '../services/hrService'
 import { getStaffDashboard, sendAbsenceCancellationNotification } from '../services/staffService'
@@ -20,6 +21,42 @@ const selectedDailyStatus = ref(null)
 const dailyStatusSearch = ref('')
 const selectedSubordinateAction = ref(null)
 const actingSubordinateAction = ref('')
+const evidenceModal = reactive({
+  open: false,
+  employee: null,
+  date: '',
+  scanInMeta: null,
+  scanOutMeta: null,
+  initialTab: 'in',
+})
+
+function hasScanEvidence(meta) {
+  return Boolean(meta && (meta.is_selfie || meta.has_location || meta.has_photo))
+}
+
+function formatDistanceShort(meters) {
+  if (meters === null || meters === undefined || Number.isNaN(Number(meters))) return ''
+  const numeric = Number(meters)
+  if (numeric >= 1000) {
+    return `${(numeric / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} km`
+  }
+  return `${Math.round(numeric).toLocaleString('id-ID')} m`
+}
+
+function openSubordinateEvidence(employee, initialTab = 'in') {
+  if (!employee) return
+  evidenceModal.employee = {
+    nik: employee.nik,
+    name: employee.name,
+    department: employee.department,
+    position: employee.position,
+  }
+  evidenceModal.date = dashboard.value?.as_of_date || new Date().toISOString().slice(0, 10)
+  evidenceModal.scanInMeta = employee.scan_in_meta || null
+  evidenceModal.scanOutMeta = employee.scan_out_meta || null
+  evidenceModal.initialTab = initialTab
+  evidenceModal.open = true
+}
 
 const adminStatistics = [
   {
@@ -997,12 +1034,45 @@ onMounted(loadDashboard)
                   <p class="mt-0.5 font-semibold tabular-nums text-highlighted">
                     {{ formatTime(employee.scan_in) }}
                   </p>
+                  <div v-if="hasScanEvidence(employee.scan_in_meta)" class="mt-1.5 flex flex-wrap items-center gap-1">
+                    <UButton
+                      size="xs"
+                      color="primary"
+                      variant="soft"
+                      icon="i-lucide-map-pin"
+                      :label="
+                        employee.scan_in_meta.distance_meters !== null &&
+                        employee.scan_in_meta.distance_meters !== undefined
+                          ? `Lokasi & Foto (${formatDistanceShort(employee.scan_in_meta.distance_meters)})`
+                          : 'Lokasi & Foto'
+                      "
+                      @click="openSubordinateEvidence(employee, 'in')"
+                    />
+                  </div>
                 </div>
                 <div class="text-right">
                   <span class="text-[10px] font-medium uppercase text-muted">Keluar</span>
                   <p class="mt-0.5 font-semibold tabular-nums text-highlighted">
                     {{ formatTime(employee.scan_out) }}
                   </p>
+                  <div
+                    v-if="hasScanEvidence(employee.scan_out_meta)"
+                    class="mt-1.5 flex flex-wrap items-center justify-end gap-1"
+                  >
+                    <UButton
+                      size="xs"
+                      color="primary"
+                      variant="soft"
+                      icon="i-lucide-map-pin"
+                      :label="
+                        employee.scan_out_meta.distance_meters !== null &&
+                        employee.scan_out_meta.distance_meters !== undefined
+                          ? `Lokasi & Foto (${formatDistanceShort(employee.scan_out_meta.distance_meters)})`
+                          : 'Lokasi & Foto'
+                      "
+                      @click="openSubordinateEvidence(employee, 'out')"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1519,5 +1589,16 @@ onMounted(loadDashboard)
         </div>
       </div>
     </div>
+
+    <AttendanceScanEvidenceModal
+      :open="evidenceModal.open"
+      scope="team"
+      :employee="evidenceModal.employee"
+      :date="evidenceModal.date"
+      :scan-in-meta="evidenceModal.scanInMeta"
+      :scan-out-meta="evidenceModal.scanOutMeta"
+      :initial-tab="evidenceModal.initialTab"
+      @close="evidenceModal.open = false"
+    />
   </section>
 </template>

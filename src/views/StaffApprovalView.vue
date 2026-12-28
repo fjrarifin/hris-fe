@@ -1,6 +1,10 @@
 <script setup>
-import { onMounted, ref } from 'vue'
-import { decideStaffApproval, getStaffApprovals } from '../services/staffService'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import {
+  decideStaffApproval,
+  getSelfieApprovalPhoto,
+  getStaffApprovals,
+} from '../services/staffService'
 import { apiError, formatDate } from '../utils/formatters'
 
 const requests = ref([])
@@ -8,12 +12,54 @@ const loading = ref(true)
 const message = ref('')
 const errorMessage = ref('')
 const actingId = ref(null)
+const photoPreview = ref({
+  open: false,
+  loading: false,
+  url: '',
+  error: '',
+  item: null,
+})
 
 function typeLabel(type) {
   return (
-    { leave: 'Cuti', ph: 'PH', extra_off: 'Extra Off', permission: 'Izin / Sakit' }[type] || type
+    {
+      leave: 'Cuti',
+      ph: 'PH',
+      extra_off: 'Extra Off',
+      permission: 'Izin / Sakit',
+      selfie_attendance: 'Absen Selfie',
+    }[type] || type
   )
 }
+
+function formatDistance(meters) {
+  if (meters === null || meters === undefined || Number.isNaN(Number(meters))) return ''
+  const num = Number(meters)
+  if (num >= 1000) return `${(num / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} km`
+  return `${Math.round(num).toLocaleString('id-ID')} m`
+}
+
+function closePhotoPreview() {
+  if (photoPreview.value.url) {
+    URL.revokeObjectURL(photoPreview.value.url)
+  }
+  photoPreview.value = { open: false, loading: false, url: '', error: '', item: null }
+}
+
+async function openSelfiePhoto(item) {
+  closePhotoPreview()
+  photoPreview.value = { open: true, loading: true, url: '', error: '', item }
+  try {
+    const response = await getSelfieApprovalPhoto(item.id)
+    photoPreview.value.url = URL.createObjectURL(response.data)
+  } catch {
+    photoPreview.value.error = 'Foto selfie tidak ditemukan di penyimpanan server.'
+  } finally {
+    photoPreview.value.loading = false
+  }
+}
+
+onBeforeUnmount(closePhotoPreview)
 
 async function load() {
   loading.value = true
@@ -79,7 +125,48 @@ onMounted(load)
                 {{ formatDate(item.start_date)
                 }}<span v-if="item.end_date"> - {{ formatDate(item.end_date) }}</span>
               </p>
-              <p v-if="item.reason" class="mt-2 text-sm text-highlighted">{{ item.reason }}</p>
+              <p v-if="item.reason" class="mt-2 text-sm text-highlighted">
+                <span v-if="item.type === 'selfie_attendance'" class="font-medium text-muted">Catatan Kunjungan: </span>{{ item.reason }}
+              </p>
+              <div v-if="item.type === 'selfie_attendance'" class="mt-2 space-y-1.5 text-xs text-muted">
+                <p v-if="item.location_address || item.distance_meters !== null">
+                  📍 {{ item.location_address || `${item.latitude}, ${item.longitude}` }}
+                  <span v-if="item.distance_meters !== null && item.distance_meters !== undefined">
+                    ({{ formatDistance(item.distance_meters) }} dari kantor)
+                  </span>
+                </p>
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                  <UButton
+                    v-if="item.has_photo"
+                    size="xs"
+                    color="primary"
+                    variant="soft"
+                    icon="i-lucide-camera"
+                    label="Lihat Foto Selfie"
+                    @click="openSelfiePhoto(item)"
+                  />
+                  <a
+                    v-if="item.google_maps_url"
+                    :href="item.google_maps_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1 rounded-md border border-default px-2.5 py-1 text-xs font-medium text-highlighted hover:bg-elevated"
+                  >
+                    <UIcon name="i-lucide-map-pin" class="size-3.5 text-primary" />
+                    <span>Buka Google Maps</span>
+                  </a>
+                  <a
+                    v-if="item.public_approval_url"
+                    :href="item.public_approval_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1 rounded-md border border-default px-2.5 py-1 text-xs font-medium text-primary hover:bg-elevated"
+                  >
+                    <UIcon name="i-lucide-external-link" class="size-3.5" />
+                    <span>Buka Link Approval</span>
+                  </a>
+                </div>
+              </div>
               <p v-if="item.rejected_by_name" class="mt-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
                 Ditolak oleh: {{ item.rejected_by_name }}
               </p>
@@ -107,5 +194,38 @@ onMounted(load)
         </div>
       </div>
     </UCard>
+
+    <div
+      v-if="photoPreview.open"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs"
+      @click.self="closePhotoPreview"
+    >
+      <div class="w-full max-w-lg overflow-hidden rounded-xl border border-default bg-default shadow-2xl">
+        <div class="flex items-center justify-between border-b border-default px-4 py-3">
+          <div>
+            <h3 class="text-sm font-semibold text-highlighted">
+              Foto Selfie — {{ photoPreview.item?.employee_name }}
+            </h3>
+            <p class="text-xs text-muted">
+              {{ photoPreview.item?.label }} · {{ formatDate(photoPreview.item?.start_date) }}
+            </p>
+          </div>
+          <UButton color="neutral" variant="ghost" icon="i-lucide-x" @click="closePhotoPreview" />
+        </div>
+        <div class="p-4 text-center">
+          <div v-if="photoPreview.loading" class="py-12 text-xs text-muted">Memuat foto selfie...</div>
+          <img
+            v-else-if="photoPreview.url"
+            :src="photoPreview.url"
+            alt="Foto Selfie Approval"
+            class="mx-auto max-h-[65vh] w-auto rounded-xl border border-default object-contain"
+          />
+          <p v-else class="py-10 text-xs text-rose-500">{{ photoPreview.error }}</p>
+          <p v-if="photoPreview.item?.location_address" class="mt-3 text-xs text-muted">
+            📍 {{ photoPreview.item.location_address }}
+          </p>
+        </div>
+      </div>
+    </div>
   </section>
 </template>

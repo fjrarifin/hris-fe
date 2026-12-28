@@ -1,11 +1,49 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import AttendanceScanEvidenceModal from '../components/AttendanceScanEvidenceModal.vue'
 import { downloadTeamAttendanceReport, getTeamAttendances } from '../services/staffService'
 import { apiError, formatDate } from '../utils/formatters'
 
 function formatTime(val) {
   if (!val) return '-'
   return String(val).slice(0, 5)
+}
+
+function hasScanEvidence(meta) {
+  return Boolean(meta && (meta.is_selfie || meta.has_location || meta.has_photo))
+}
+
+function formatDistanceShort(meters) {
+  if (meters === null || meters === undefined || Number.isNaN(Number(meters))) return ''
+  const numeric = Number(meters)
+  if (numeric >= 1000) {
+    return `${(numeric / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} km`
+  }
+  return `${Math.round(numeric).toLocaleString('id-ID')} m`
+}
+
+const evidenceModal = reactive({
+  open: false,
+  employee: null,
+  date: '',
+  scanInMeta: null,
+  scanOutMeta: null,
+  initialTab: 'in',
+})
+
+function openEvidence(record, initialTab = 'in') {
+  if (!record) return
+  evidenceModal.employee = {
+    nik: record.nik,
+    name: record.name,
+    department: record.department,
+    position: record.position,
+  }
+  evidenceModal.date = record.date
+  evidenceModal.scanInMeta = record.scan_in_meta || null
+  evidenceModal.scanOutMeta = record.scan_out_meta || null
+  evidenceModal.initialTab = initialTab
+  evidenceModal.open = true
 }
 
 const loading = ref(false)
@@ -324,6 +362,7 @@ onMounted(() => {
               <option value="leave_permission">Cuti / Izin / Sakit / PH / EO</option>
               <option value="alpha">Tanpa Keterangan (Alpha)</option>
               <option value="attention">Perlu Perhatian</option>
+              <option value="selfie">Absen Selfie / GPS</option>
             </select>
           </div>
 
@@ -410,6 +449,33 @@ onMounted(() => {
                   {{ formatTime(r.scan_in) }}
                 </span>
                 <span v-else class="text-xs text-muted">-</span>
+                <div
+                  v-if="hasScanEvidence(r.scan_in_meta)"
+                  class="mt-1 flex flex-wrap items-center justify-center gap-1"
+                >
+                  <UBadge
+                    :color="r.scan_in_meta.within_office_radius === false ? 'warning' : 'primary'"
+                    variant="subtle"
+                    size="xs"
+                    :label="
+                      r.scan_in_meta.distance_meters !== null &&
+                      r.scan_in_meta.distance_meters !== undefined
+                        ? `Selfie · ${formatDistanceShort(r.scan_in_meta.distance_meters)}`
+                        : 'Selfie'
+                    "
+                  />
+                  <UButton
+                    size="xs"
+                    color="primary"
+                    variant="soft"
+                    icon="i-lucide-map-pin"
+                    label="Lokasi & Foto"
+                    @click="openEvidence(r, 'in')"
+                  />
+                </div>
+                <p v-else-if="r.scan_in_meta" class="mt-0.5 text-[11px] text-muted">
+                  Mesin Fingerspot
+                </p>
               </td>
 
               <!-- Scan Pulang -->
@@ -418,6 +484,33 @@ onMounted(() => {
                   {{ formatTime(r.scan_out) }}
                 </span>
                 <span v-else class="text-xs text-muted">-</span>
+                <div
+                  v-if="hasScanEvidence(r.scan_out_meta)"
+                  class="mt-1 flex flex-wrap items-center justify-center gap-1"
+                >
+                  <UBadge
+                    :color="r.scan_out_meta.within_office_radius === false ? 'warning' : 'primary'"
+                    variant="subtle"
+                    size="xs"
+                    :label="
+                      r.scan_out_meta.distance_meters !== null &&
+                      r.scan_out_meta.distance_meters !== undefined
+                        ? `Selfie · ${formatDistanceShort(r.scan_out_meta.distance_meters)}`
+                        : 'Selfie'
+                    "
+                  />
+                  <UButton
+                    size="xs"
+                    color="primary"
+                    variant="soft"
+                    icon="i-lucide-map-pin"
+                    label="Lokasi & Foto"
+                    @click="openEvidence(r, 'out')"
+                  />
+                </div>
+                <p v-else-if="r.scan_out_meta" class="mt-0.5 text-[11px] text-muted">
+                  Mesin Fingerspot
+                </p>
               </td>
 
               <!-- Durasi Kerja -->
@@ -491,5 +584,16 @@ onMounted(() => {
         </div>
       </div>
     </UCard>
+
+    <AttendanceScanEvidenceModal
+      :open="evidenceModal.open"
+      scope="team"
+      :employee="evidenceModal.employee"
+      :date="evidenceModal.date"
+      :scan-in-meta="evidenceModal.scanInMeta"
+      :scan-out-meta="evidenceModal.scanOutMeta"
+      :initial-tab="evidenceModal.initialTab"
+      @close="evidenceModal.open = false"
+    />
   </div>
 </template>

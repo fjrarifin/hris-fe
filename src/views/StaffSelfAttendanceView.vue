@@ -35,8 +35,10 @@ const successMessage = ref('')
 const attendanceSuccess = ref(false)
 const resultData = ref(null)
 const capturedPhotoUrl = ref('')
+const visitNote = ref('')
 
 const allowMobileAttendance = computed(() => Boolean(auth.user?.allow_mobile_attendance))
+const requiresSelfieApproval = computed(() => Boolean(auth.user?.requires_selfie_approval))
 
 const isInsecureHttp = computed(() => {
   if (typeof window === 'undefined') return false
@@ -224,6 +226,7 @@ async function handleCaptureAndSubmit() {
       photo: base64Photo,
       latitude: gpsCoords.value.latitude,
       longitude: gpsCoords.value.longitude,
+      visit_note: visitNote.value.trim() || undefined,
     }
 
     const { data } = await submitStaffSelfAttendance(payload)
@@ -242,6 +245,7 @@ function resetAttendance() {
   attendanceSuccess.value = false
   resultData.value = null
   capturedPhotoUrl.value = ''
+  visitNote.value = ''
   errorMessage.value = ''
   successMessage.value = ''
   getGPSLocation()
@@ -323,6 +327,20 @@ onBeforeUnmount(() => {
               <span class="text-muted font-medium">Waktu Absen</span>
               <span class="font-bold text-highlighted">{{ resultData?.scan_time || liveTime }} WIB</span>
             </div>
+            <div v-if="resultData?.requires_approval" class="flex justify-between items-center py-1 border-b border-default">
+              <span class="text-muted font-medium">Status Approval</span>
+              <UBadge color="warning" variant="soft" size="xs">
+                Menunggu {{ resultData?.supervisor_name || 'Atasan Langsung' }}
+              </UBadge>
+            </div>
+            <div v-if="resultData?.approval_code" class="flex justify-between items-center py-1 border-b border-default">
+              <span class="text-muted font-medium">Kode Approval</span>
+              <span class="font-mono font-semibold text-highlighted">{{ resultData.approval_code }}</span>
+            </div>
+            <div v-if="resultData?.visit_note" class="py-1 border-b border-default">
+              <span class="text-muted font-medium block">Catatan / Lokasi Kunjungan</span>
+              <span class="text-highlighted mt-0.5 block">{{ resultData.visit_note }}</span>
+            </div>
             <div class="flex justify-between items-center py-1">
               <span class="text-muted font-medium">Koordinat GPS</span>
               <span class="font-mono text-highlighted text-[11px]">
@@ -330,6 +348,16 @@ onBeforeUnmount(() => {
               </span>
             </div>
           </div>
+
+          <UAlert
+            v-if="resultData?.requires_approval"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-clock"
+            title="Menunggu Persetujuan Atasan Langsung"
+            :description="`Link persetujuan sudah dikirimkan ke atasan langsung Anda (${resultData?.supervisor_name || 'Atasan Langsung'}) melalui Nova. Data absen akan otomatis masuk ke rekap setelah disetujui.`"
+            class="max-w-md mx-auto text-left"
+          />
 
           <div class="flex items-center justify-center gap-3 pt-2">
             <UButton color="primary" variant="solid" icon="i-lucide-camera" label="Absen Lagi" @click="resetAttendance" />
@@ -345,6 +373,16 @@ onBeforeUnmount(() => {
           <div class="text-3xl font-extrabold font-mono tracking-wider text-primary">{{ liveTime }} WIB</div>
           <div class="text-xs font-semibold text-muted uppercase tracking-wide">{{ liveDate }}</div>
         </div>
+
+        <UAlert
+          v-if="requiresSelfieApproval"
+          color="info"
+          variant="subtle"
+          icon="i-lucide-shield-check"
+          title="Perlu Persetujuan Atasan Langsung"
+          description="Untuk level Staff, absensi selfie akan dikirim terlebih dahulu ke Atasan Langsung via Nova sebelum masuk ke rekap absensi."
+          class="mb-5"
+        />
 
         <!-- Permission Prompt Action Strip if camera or GPS blocked -->
         <div v-if="cameraError || gpsError" class="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-2 text-xs">
@@ -409,6 +447,22 @@ onBeforeUnmount(() => {
           <p v-if="gpsError" class="text-[11px] text-red-500 leading-relaxed bg-red-500/10 p-2.5 rounded-lg border border-red-500/20 mt-1">
             {{ gpsError }}
           </p>
+        </div>
+
+        <!-- Catatan / Lokasi Kunjungan (Canvassing) -->
+        <div class="mt-4 space-y-1.5">
+          <label for="visit-note-input" class="block text-xs font-semibold text-highlighted">
+            Catatan / Lokasi Kunjungan
+            <span class="font-normal text-muted">(mis. area canvassing / nama tempat / klien)</span>
+          </label>
+          <textarea
+            id="visit-note-input"
+            v-model="visitNote"
+            rows="2"
+            maxlength="500"
+            placeholder="Contoh: Canvassing ke Sekolah/Toko ABC, area Bandung Utara..."
+            class="w-full rounded-xl border border-default bg-default p-3 text-xs text-highlighted placeholder:text-muted focus:border-primary focus:outline-none"
+          ></textarea>
         </div>
 
         <!-- Primary Action Submit Button -->

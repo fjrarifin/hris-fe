@@ -1,10 +1,12 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getHrAttendanceLogLocation, getHrAttendanceLogPhoto } from '../services/hrService'
+import { getTeamAttendanceLogLocation, getTeamAttendanceLogPhoto } from '../services/staffService'
 import { apiError } from '../utils/formatters'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
+  scope: { type: String, default: 'hr' },
   employee: { type: Object, default: null },
   date: { type: String, default: '' },
   scanInMeta: { type: Object, default: null },
@@ -99,6 +101,10 @@ const resolvedFullAddress = computed(
     clientAddress.value ||
     activeMeta.value?.location_address ||
     null,
+)
+
+const displayVisitNote = computed(
+  () => locationDetail.value?.visit_note || activeMeta.value?.visit_note || null,
 )
 
 const isSelfieScan = computed(
@@ -261,8 +267,12 @@ async function loadEvidence() {
     return
   }
 
+  const fetchLocation =
+    props.scope === 'team' ? getTeamAttendanceLogLocation : getHrAttendanceLogLocation
+  const fetchPhoto = props.scope === 'team' ? getTeamAttendanceLogPhoto : getHrAttendanceLogPhoto
+
   loadingLocation.value = true
-  const locationPromise = getHrAttendanceLogLocation(meta.log_id)
+  const locationPromise = fetchLocation(meta.log_id)
     .then((response) => {
       if (seq !== requestSeq) return null
       locationDetail.value = response.data
@@ -288,7 +298,7 @@ async function loadEvidence() {
 
   if (meta.has_photo) {
     loadingPhoto.value = true
-    getHrAttendanceLogPhoto(meta.log_id)
+    fetchPhoto(meta.log_id)
       .then((response) => {
         if (seq !== requestSeq) return
         photoUrl.value = URL.createObjectURL(response.data)
@@ -604,6 +614,18 @@ onBeforeUnmount(() => {
                 variant="subtle"
                 :description="locationError"
               />
+
+              <div
+                v-if="displayVisitNote"
+                class="rounded-xl border border-primary/25 bg-primary/5 p-3.5"
+              >
+                <p class="text-[11px] font-semibold tracking-wide text-primary uppercase">
+                  Catatan / Lokasi Kunjungan
+                </p>
+                <p class="mt-1 whitespace-pre-line text-sm font-medium text-highlighted">
+                  {{ displayVisitNote }}
+                </p>
+              </div>
 
               <template v-if="hasLocation">
                 <!-- Alamat Akurat Card -->
