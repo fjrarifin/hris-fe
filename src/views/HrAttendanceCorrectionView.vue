@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import AttendanceScanEvidenceModal from '../components/AttendanceScanEvidenceModal.vue'
 import {
   getHrAttendanceCorrections,
   saveHrAttendanceCorrection,
@@ -45,6 +46,42 @@ const errorMessage = ref('')
 
 const autoCorrecting = ref([])
 const autoCorrectingAll = ref(false)
+const evidenceModal = reactive({
+  open: false,
+  employee: null,
+  date: '',
+  scanInMeta: null,
+  scanOutMeta: null,
+  initialTab: 'in',
+})
+
+function hasScanEvidence(meta) {
+  return Boolean(meta && (meta.is_selfie || meta.has_location || meta.has_photo))
+}
+
+function formatDistanceShort(meters) {
+  if (meters === null || meters === undefined || Number.isNaN(Number(meters))) return ''
+  const numeric = Number(meters)
+  if (numeric >= 1000) {
+    return `${(numeric / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} km`
+  }
+  return `${Math.round(numeric).toLocaleString('id-ID')} m`
+}
+
+function openEvidence(record, initialTab = 'in') {
+  if (!record) return
+  evidenceModal.employee = {
+    nik: record.nik,
+    name: record.name,
+    department: record.department,
+    position: record.position,
+  }
+  evidenceModal.date = record.date
+  evidenceModal.scanInMeta = record.scan_in_meta || null
+  evidenceModal.scanOutMeta = record.scan_out_meta || null
+  evidenceModal.initialTab = initialTab
+  evidenceModal.open = true
+}
 
 async function exportExcel() {
   exporting.value = true
@@ -637,8 +674,54 @@ onMounted(async () => {
               </td>
               <td class="p-3">{{ formatDate(record.date) }}</td>
               <td class="p-3">{{ record.department }}</td>
-              <td class="p-3">{{ formatTime(record.scan_in) }}</td>
-              <td class="p-3">{{ formatTime(record.scan_out) }}</td>
+              <td class="p-3">
+                <div>{{ formatTime(record.scan_in) }}</div>
+                <div v-if="hasScanEvidence(record.scan_in_meta)" class="mt-1 flex flex-wrap items-center gap-1">
+                  <UBadge
+                    :color="record.scan_in_meta.within_office_radius === false ? 'warning' : 'primary'"
+                    variant="subtle"
+                    size="xs"
+                    :label="
+                      record.scan_in_meta.distance_meters !== null &&
+                      record.scan_in_meta.distance_meters !== undefined
+                        ? `Selfie · ${formatDistanceShort(record.scan_in_meta.distance_meters)}`
+                        : 'Selfie'
+                    "
+                  />
+                  <UButton
+                    size="xs"
+                    color="primary"
+                    variant="soft"
+                    icon="i-lucide-map-pin"
+                    label="Lokasi & Foto"
+                    @click="openEvidence(record, 'in')"
+                  />
+                </div>
+              </td>
+              <td class="p-3">
+                <div>{{ formatTime(record.scan_out) }}</div>
+                <div v-if="hasScanEvidence(record.scan_out_meta)" class="mt-1 flex flex-wrap items-center gap-1">
+                  <UBadge
+                    :color="record.scan_out_meta.within_office_radius === false ? 'warning' : 'primary'"
+                    variant="subtle"
+                    size="xs"
+                    :label="
+                      record.scan_out_meta.distance_meters !== null &&
+                      record.scan_out_meta.distance_meters !== undefined
+                        ? `Selfie · ${formatDistanceShort(record.scan_out_meta.distance_meters)}`
+                        : 'Selfie'
+                    "
+                  />
+                  <UButton
+                    size="xs"
+                    color="primary"
+                    variant="soft"
+                    icon="i-lucide-map-pin"
+                    label="Lokasi & Foto"
+                    @click="openEvidence(record, 'out')"
+                  />
+                </div>
+              </td>
               <td class="p-3">{{ record.duration || '-' }}</td>
               <td class="p-3">{{ findingLabel(record) }}</td>
               <td class="p-3">
@@ -905,5 +988,15 @@ onMounted(async () => {
         Belum ada riwayat perubahan koreksi absensi pada filter ini.
       </p>
     </UCard>
+
+    <AttendanceScanEvidenceModal
+      :open="evidenceModal.open"
+      :employee="evidenceModal.employee"
+      :date="evidenceModal.date"
+      :scan-in-meta="evidenceModal.scanInMeta"
+      :scan-out-meta="evidenceModal.scanOutMeta"
+      :initial-tab="evidenceModal.initialTab"
+      @close="evidenceModal.open = false"
+    />
   </section>
 </template>

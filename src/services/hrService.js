@@ -47,6 +47,14 @@ export function exportHrAttendance(params) {
   return api.get('/hr/attendance/export', { params, responseType: 'blob' })
 }
 
+export function getHrAttendanceLogLocation(logId) {
+  return api.get(`/hr/attendance/logs/${logId}/location`)
+}
+
+export function getHrAttendanceLogPhoto(logId) {
+  return api.get(`/hr/attendance/logs/${logId}/photo`, { responseType: 'blob' })
+}
+
 export function getHrAttendanceMinimumMonitoring(params) {
   return api.get('/hr/attendance/minimum-monitoring', { params })
 }

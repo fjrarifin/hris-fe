@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AttendanceScanEvidenceModal from '../components/AttendanceScanEvidenceModal.vue'
 import { useAuthStore } from '../stores/auth'
 import {
   cancelHrApproval,
@@ -32,6 +33,15 @@ const exporting = ref(false)
 const page = ref(1)
 const actingRow = ref('')
 const detailRecord = ref(null)
+const detailFilter = ref('all')
+const evidenceModal = reactive({
+  open: false,
+  employee: null,
+  date: '',
+  scanInMeta: null,
+  scanOutMeta: null,
+  initialTab: 'in',
+})
 const message = ref('')
 const errorMessage = ref('')
 const exportItems = [
@@ -124,8 +134,47 @@ const attentionDays = computed(() =>
   detailDays.value.filter((day) => day.needs_attention || day.has_approved_absence_conflict),
 )
 
+const selfieDays = computed(() =>
+  detailDays.value.filter((day) => day.has_selfie_scan),
+)
+
+const filteredDetailDays = computed(() => {
+  if (detailFilter.value === 'attention') return attentionDays.value
+  if (detailFilter.value === 'selfie') return selfieDays.value
+  return detailDays.value
+})
+
+function hasScanEvidence(meta) {
+  return Boolean(meta && (meta.is_selfie || meta.has_location || meta.has_photo))
+}
+
+function formatDistanceShort(meters) {
+  if (meters === null || meters === undefined || Number.isNaN(Number(meters))) return ''
+  const numeric = Number(meters)
+  if (numeric >= 1000) {
+    return `${(numeric / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} km`
+  }
+  return `${Math.round(numeric).toLocaleString('id-ID')} m`
+}
+
 function formatTime(value) {
   return value ? `${value.slice(0, 5)} WIB` : '-'
+}
+
+function dayTooltip(day) {
+  const base = detailNote(day)
+  if (!day?.has_selfie_scan) return base
+  const parts = []
+  if (hasScanEvidence(day.scan_in_meta)) {
+    const dist = formatDistanceShort(day.scan_in_meta.distance_meters)
+    parts.push(`Masuk via Selfie${dist ? ` (${dist})` : ''}`)
+  }
+  if (hasScanEvidence(day.scan_out_meta)) {
+    const dist = formatDistanceShort(day.scan_out_meta.distance_meters)
+    parts.push(`Pulang via Selfie${dist ? ` (${dist})` : ''}`)
+  }
+  const selfieSummary = `${parts.join(' & ')} — klik untuk lihat lokasi & foto`
+  return base && base !== '-' ? `${base} | ${selfieSummary}` : selfieSummary
 }
 
 function detailNote(day) {
@@ -144,8 +193,31 @@ function detailNote(day) {
   return '-'
 }
 
-function openDetail(record) {
+function openDetail(record, initialFilter = 'all') {
+  detailFilter.value = initialFilter
   detailRecord.value = record
+}
+
+function openEvidence(record, day, initialTab = null) {
+  if (!record || !day) return
+  const resolvedTab =
+    initialTab || (hasScanEvidence(day.scan_in_meta) ? 'in' : hasScanEvidence(day.scan_out_meta) ? 'out' : 'in')
+
+  evidenceModal.employee = {
+    nik: record.nik,
+    name: record.name,
+    department: record.department,
+    position: record.position,
+  }
+  evidenceModal.date = day.date
+  evidenceModal.scanInMeta = day.scan_in_meta || null
+  evidenceModal.scanOutMeta = day.scan_out_meta || null
+  evidenceModal.initialTab = resolvedTab
+  evidenceModal.open = true
+}
+
+function closeEvidence() {
+  evidenceModal.open = false
 }
 
 function openCorrection(day) {
@@ -483,7 +555,8 @@ onMounted(async () => {
           nasional; jatah sebelumnya tetap berlaku dalam masa 3 bulan kalender. PH, EO, Cuti, dan Sakit
           dengan surat yang disetujui dihitung 8 jam kerja. Target bulanan:
           {{ data.targets.ideal_attendance_days }} hari dan
-          {{ data.targets.minimum_work_duration }}.
+          {{ data.targets.minimum_work_duration }}. Ikon pin pada badge menandakan absensi
+          selfie/mobile (klik langsung untuk melihat lokasi akurat &amp; preview foto).
         </p>
         <div class="overflow-x-auto">
           <table class="min-w-max text-sm">
@@ -529,11 +602,29 @@ onMounted(async () => {
                   :key="`${record.nik}-${date}`"
                   class="p-3 text-center"
                 >
+                  <button
+                    v-if="record.days[date].has_selfie_scan"
+                    type="button"
+                    class="group inline-flex cursor-pointer items-center gap-1 rounded-md transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-primary"
+                    :title="dayTooltip(record.days[date])"
+                    @click="openEvidence(record, record.days[date])"
+                  >
+                    <UBadge
+                      :color="dayColor(record.days[date])"
+                      variant="subtle"
+                      :label="record.days[date].status"
+                    />
+                    <UIcon
+                      name="i-lucide-map-pin"
+                      class="size-3.5 text-primary transition group-hover:scale-110"
+                    />
+                  </button>
                   <UBadge
+                    v-else
                     :color="dayColor(record.days[date])"
                     variant="subtle"
                     :label="record.days[date].status"
-                    :title="detailNote(record.days[date])"
+                    :title="dayTooltip(record.days[date])"
                   />
                 </td>
                 <td class="p-3 font-medium text-highlighted">{{ record.total_period_days }}</td>
@@ -577,14 +668,26 @@ onMounted(async () => {
                   <span v-else class="text-xs text-muted">-</span>
                 </td>
                 <td class="p-3 text-right">
-                  <UButton
-                    size="xs"
-                    color="neutral"
-                    variant="soft"
-                    icon="i-lucide-list-search"
-                    label="Detail"
-                    @click="openDetail(record)"
-                  />
+                  <div class="inline-flex items-center justify-end gap-1.5">
+                    <UButton
+                      v-if="record.total_selfie_days"
+                      size="xs"
+                      color="primary"
+                      variant="soft"
+                      icon="i-lucide-map-pin"
+                      :label="String(record.total_selfie_days)"
+                      :title="`${record.total_selfie_days} hari memiliki absensi selfie/GPS`"
+                      @click="openDetail(record, 'selfie')"
+                    />
+                    <UButton
+                      size="xs"
+                      color="neutral"
+                      variant="soft"
+                      icon="i-lucide-list-search"
+                      label="Detail"
+                      @click="openDetail(record, 'all')"
+                    />
+                  </div>
                 </td>
               </tr>
               <tr v-if="!data.records.length">
@@ -633,19 +736,60 @@ onMounted(async () => {
             <h3 class="font-semibold text-highlighted">Detail Absensi - {{ detailRecord.name }}</h3>
             <p class="mt-1 text-sm text-muted">
               {{ detailRecord.nik }} - {{ detailRecord.department }}.
-              {{ attentionDays.length }} tanggal perlu dicek.
+              {{ attentionDays.length }} tanggal perlu dicek<span v-if="selfieDays.length">, {{ selfieDays.length }} tanggal absen selfie/lokasi</span>.
             </p>
           </div>
-          <UButton
-            color="neutral"
-            variant="ghost"
-            icon="i-lucide-x"
-            aria-label="Tutup detail"
-            @click="detailRecord = null"
-          />
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-lg border border-default bg-muted/30 p-0.5 text-xs">
+              <button
+                type="button"
+                class="rounded-md px-2.5 py-1 font-medium transition"
+                :class="
+                  detailFilter === 'all'
+                    ? 'bg-default text-highlighted shadow-xs'
+                    : 'text-muted hover:text-highlighted'
+                "
+                @click="detailFilter = 'all'"
+              >
+                Semua ({{ detailDays.length }})
+              </button>
+              <button
+                type="button"
+                class="rounded-md px-2.5 py-1 font-medium transition"
+                :class="
+                  detailFilter === 'attention'
+                    ? 'bg-default text-highlighted shadow-xs'
+                    : 'text-muted hover:text-highlighted'
+                "
+                @click="detailFilter = 'attention'"
+              >
+                Perlu Dicek ({{ attentionDays.length }})
+              </button>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition"
+                :class="
+                  detailFilter === 'selfie'
+                    ? 'bg-default text-highlighted shadow-xs'
+                    : 'text-muted hover:text-highlighted'
+                "
+                @click="detailFilter = 'selfie'"
+              >
+                <UIcon name="i-lucide-map-pin" class="size-3 text-primary" />
+                <span>Selfie/GPS ({{ selfieDays.length }})</span>
+              </button>
+            </div>
+            <UButton
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-x"
+              aria-label="Tutup detail"
+              @click="detailRecord = null"
+            />
+          </div>
         </div>
         <div class="max-h-[72vh] overflow-auto p-4">
-          <table class="w-full min-w-[920px] text-sm">
+          <table class="w-full min-w-[960px] text-sm">
             <thead class="text-left text-muted">
               <tr>
                 <th class="p-3">Tanggal</th>
@@ -659,18 +803,78 @@ onMounted(async () => {
             </thead>
             <tbody>
               <tr
-                v-for="day in detailDays"
+                v-for="day in filteredDetailDays"
                 :key="`${detailRecord.nik}-detail-${day.date}`"
                 class="border-t border-default"
                 :class="day.needs_attention ? 'bg-warning/5' : ''"
               >
-                <td class="p-3">{{ formatColumnDate(day.date) }}</td>
+                <td class="p-3 whitespace-nowrap">{{ formatColumnDate(day.date) }}</td>
                 <td class="p-3">
                   <UBadge :color="dayColor(day)" variant="subtle" :label="day.status" />
                 </td>
-                <td class="p-3">{{ formatTime(day.scan_in) }}</td>
-                <td class="p-3">{{ formatTime(day.scan_out) }}</td>
                 <td class="p-3">
+                  <div class="font-medium text-highlighted">{{ formatTime(day.scan_in) }}</div>
+                  <div v-if="hasScanEvidence(day.scan_in_meta)" class="mt-1 flex flex-wrap items-center gap-1.5">
+                    <UBadge
+                      :color="day.scan_in_meta.within_office_radius === false ? 'warning' : 'primary'"
+                      variant="subtle"
+                      size="xs"
+                      :label="
+                        day.scan_in_meta.distance_meters !== null &&
+                        day.scan_in_meta.distance_meters !== undefined
+                          ? `Selfie · ${formatDistanceShort(day.scan_in_meta.distance_meters)}`
+                          : 'Selfie'
+                      "
+                    />
+                    <UButton
+                      size="xs"
+                      color="primary"
+                      variant="soft"
+                      icon="i-lucide-map-pin"
+                      label="Lokasi & Foto"
+                      @click="openEvidence(detailRecord, day, 'in')"
+                    />
+                  </div>
+                  <p
+                    v-else-if="day.scan_in_meta"
+                    class="mt-0.5 text-[11px] text-muted"
+                    :title="day.scan_in_meta.cloud_id ? `Mesin: ${day.scan_in_meta.cloud_id}` : ''"
+                  >
+                    Mesin Fingerspot
+                  </p>
+                </td>
+                <td class="p-3">
+                  <div class="font-medium text-highlighted">{{ formatTime(day.scan_out) }}</div>
+                  <div v-if="hasScanEvidence(day.scan_out_meta)" class="mt-1 flex flex-wrap items-center gap-1.5">
+                    <UBadge
+                      :color="day.scan_out_meta.within_office_radius === false ? 'warning' : 'primary'"
+                      variant="subtle"
+                      size="xs"
+                      :label="
+                        day.scan_out_meta.distance_meters !== null &&
+                        day.scan_out_meta.distance_meters !== undefined
+                          ? `Selfie · ${formatDistanceShort(day.scan_out_meta.distance_meters)}`
+                          : 'Selfie'
+                      "
+                    />
+                    <UButton
+                      size="xs"
+                      color="primary"
+                      variant="soft"
+                      icon="i-lucide-map-pin"
+                      label="Lokasi & Foto"
+                      @click="openEvidence(detailRecord, day, 'out')"
+                    />
+                  </div>
+                  <p
+                    v-else-if="day.scan_out_meta"
+                    class="mt-0.5 text-[11px] text-muted"
+                    :title="day.scan_out_meta.cloud_id ? `Mesin: ${day.scan_out_meta.cloud_id}` : ''"
+                  >
+                    Mesin Fingerspot
+                  </p>
+                </td>
+                <td class="p-3 whitespace-nowrap">
                   {{ day.duration_label || formatDuration(day.duration_minutes || 0) }}
                 </td>
                 <td class="p-3">
@@ -690,10 +894,25 @@ onMounted(async () => {
                   <span v-else class="text-xs text-muted">-</span>
                 </td>
               </tr>
+              <tr v-if="!filteredDetailDays.length">
+                <td colspan="7" class="p-8 text-center text-sm text-muted">
+                  Tidak ada data tanggal untuk filter ini.
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
       </div>
     </div>
+
+    <AttendanceScanEvidenceModal
+      :open="evidenceModal.open"
+      :employee="evidenceModal.employee"
+      :date="evidenceModal.date"
+      :scan-in-meta="evidenceModal.scanInMeta"
+      :scan-out-meta="evidenceModal.scanOutMeta"
+      :initial-tab="evidenceModal.initialTab"
+      @close="closeEvidence"
+    />
   </section>
 </template>
