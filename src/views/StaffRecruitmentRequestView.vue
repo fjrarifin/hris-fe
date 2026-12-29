@@ -18,6 +18,7 @@ const isSubmitting = ref(false)
 const canCreateRequest = ref(true)
 
 const positionTitles = ref([])
+const positionLevels = ref(['Jr.', 'Md.', 'Sr.'])
 const departments = ref([])
 const units = ref([])
 const employees = ref([])
@@ -25,6 +26,7 @@ const currentUser = ref(null)
 
 const form = reactive({
   title: '',
+  position_level: '',
   department: '',
   unit: '',
   quantity: 1,
@@ -40,7 +42,23 @@ const form = reactive({
   start_date: '',
   request_date: new Date().toISOString().slice(0, 10),
   description: '',
+  jobdesc: '',
+  job_requirement: '',
+  kpi: '',
 })
+
+function levelOptionLabel(level) {
+  switch (level) {
+    case 'Jr.':
+      return 'Jr. (Junior)'
+    case 'Md.':
+      return 'Md. (Middle)'
+    case 'Sr.':
+      return 'Sr. (Senior)'
+    default:
+      return level
+  }
+}
 
 const subordinateSearch = ref('')
 const availableSubordinates = computed(() => {
@@ -85,6 +103,9 @@ async function load() {
     ])
     records.value = reqsRes.data
     positionTitles.value = optsRes.data.position_titles || []
+    positionLevels.value = optsRes.data.position_levels?.length
+      ? optsRes.data.position_levels
+      : ['Jr.', 'Md.', 'Sr.']
     departments.value = optsRes.data.departments || []
     units.value = optsRes.data.units || []
     employees.value = optsRes.data.employees || []
@@ -99,6 +120,7 @@ function openCreateDialog() {
   const today = new Date().toISOString().slice(0, 10)
   Object.assign(form, {
     title: '',
+    position_level: '',
     department: currentUser.value?.departement || '',
     unit: currentUser.value?.unit || '',
     quantity: 1,
@@ -114,6 +136,9 @@ function openCreateDialog() {
     start_date: '',
     request_date: today,
     description: '',
+    jobdesc: '',
+    job_requirement: '',
+    kpi: '',
   })
 
   createDialogOpen.value = true
@@ -222,6 +247,8 @@ function getApprovalStepLabel(item) {
   if (item.status === 'rejected') return 'Ditolak'
   if (item.status === 'approved' || item.approval_step === 'completed') return 'Disetujui'
   switch (item.approval_step) {
+    case 'supervisor':
+      return 'Menunggu Atasan Langsung'
     case 'manager':
       return 'Menunggu Manager Dept'
     case 'gm':
@@ -237,6 +264,8 @@ function getApprovalStepColor(item) {
   if (item.status === 'rejected') return 'danger'
   if (item.status === 'approved' || item.approval_step === 'completed') return 'success'
   switch (item.approval_step) {
+    case 'supervisor':
+      return 'warning'
     case 'manager':
       return 'warning'
     case 'gm':
@@ -324,7 +353,12 @@ onMounted(load)
               @click="openDetailDialog(item)"
             >
               <td class="p-3">
-                <p class="font-semibold text-highlighted">{{ item.title }}</p>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <p class="font-semibold text-highlighted">{{ item.title }}</p>
+                  <UBadge v-if="item.position_level" color="neutral" variant="soft" size="xs">
+                    {{ item.position_level }}
+                  </UBadge>
+                </div>
                 <p class="mt-0.5 text-xs text-muted">
                   {{ item.department }} - {{ item.unit }} • <strong>{{ item.quantity }} Orang</strong>
                 </p>
@@ -485,13 +519,22 @@ onMounted(load)
             </div>
           </div>
 
-          <!-- 2. Posisi, Departemen, Unit, Qty, Kontrak -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- 2. Posisi, Level, Kontrak, Departemen, Unit, Qty -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label class="mb-1 block text-xs font-medium text-muted">Nama Posisi / Jabatan <span class="text-danger">*</span></label>
+              <label class="mb-1 block text-xs font-medium text-muted">Title / Nama Posisi <span class="text-danger">*</span></label>
               <select v-model="form.title" required :class="formControlClass">
                 <option value="">Pilih posisi...</option>
                 <option v-for="t in positionTitles" :key="t" :value="t">{{ t }}</option>
+              </select>
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-medium text-muted">Level <span class="text-danger">*</span></label>
+              <select v-model="form.position_level" required :class="formControlClass">
+                <option value="">Pilih level...</option>
+                <option v-for="lvl in positionLevels" :key="lvl" :value="lvl">
+                  {{ levelOptionLabel(lvl) }}
+                </option>
               </select>
             </div>
             <div>
@@ -638,17 +681,59 @@ onMounted(load)
             </label>
           </div>
 
-          <!-- 5. Keterangan & Justifikasi -->
-          <div>
-            <label class="mb-1 block text-xs font-medium text-muted">
-              Deskripsi Tugas & Justifikasi Kebutuhan
-            </label>
-            <textarea
-              v-model="form.description"
-              rows="3"
-              placeholder="Jelaskan alasan penambahan / penggantian posisi ini dan tugas-tugas pokok yang akan dipegang."
-              :class="formControlClass"
-            ></textarea>
+          <!-- 5. Alasan Kebutuhan, Jobdesc, Job Requirement, & KPI -->
+          <div class="space-y-3">
+            <div>
+              <label class="mb-1 block text-xs font-medium text-muted">
+                Alasan Kebutuhan <span class="text-danger">*</span>
+              </label>
+              <textarea
+                v-model="form.description"
+                rows="3"
+                required
+                placeholder="Jelaskan alasan mengapa membutuhkan tambahan / penggantian orang pada posisi ini (misal: beban kerja meningkat, ekspansi unit, menggantikan karyawan resign)."
+                :class="formControlClass"
+              ></textarea>
+            </div>
+
+            <div>
+              <label class="mb-1 block text-xs font-medium text-muted">
+                Jobdesc (Deskripsi Pekerjaan) <span class="text-danger">*</span>
+              </label>
+              <textarea
+                v-model="form.jobdesc"
+                rows="4"
+                required
+                placeholder="Tuliskan tugas pokok dan tanggung jawab harian/berkala untuk posisi ini."
+                :class="formControlClass"
+              ></textarea>
+            </div>
+
+            <div>
+              <label class="mb-1 block text-xs font-medium text-muted">
+                Job Requirement (Kualifikasi) <span class="text-danger">*</span>
+              </label>
+              <textarea
+                v-model="form.job_requirement"
+                rows="4"
+                required
+                placeholder="Tuliskan syarat pendidikan, pengalaman kerja, kompetensi teknis, dan kualifikasi umum yang dibutuhkan."
+                :class="formControlClass"
+              ></textarea>
+            </div>
+
+            <div>
+              <label class="mb-1 block text-xs font-medium text-muted">
+                KPI (Key Performance Indicators) <span class="text-danger">*</span>
+              </label>
+              <textarea
+                v-model="form.kpi"
+                rows="3"
+                required
+                placeholder="Tuliskan indikator penilaian / target kinerja utama yang harus dicapai pada posisi ini."
+                :class="formControlClass"
+              ></textarea>
+            </div>
           </div>
 
           <div class="flex justify-end gap-2 border-t border-default pt-4">
@@ -688,13 +773,13 @@ onMounted(load)
           <div class="flex items-start justify-between gap-4">
             <div>
               <div class="flex items-center gap-2">
-                <p class="text-base font-semibold text-highlighted">{{ selectedRecord.title }}</p>
+                <p class="text-base font-semibold text-highlighted">Detail Pengajuan Manpower</p>
                 <UBadge :color="getHiringStatusColor(selectedRecord.hiring_status || 'pending')" size="xs">
                   {{ (selectedRecord.hiring_status || 'pending').toUpperCase() }}
                 </UBadge>
               </div>
               <p class="mt-0.5 text-xs text-muted">
-                {{ selectedRecord.department }} - {{ selectedRecord.unit }} • {{ selectedRecord.quantity }} Orang
+                Diajukan pada {{ formatDate(selectedRecord.request_date || selectedRecord.created_at) }}
               </p>
             </div>
             <UButton
@@ -712,10 +797,32 @@ onMounted(load)
           <div class="rounded-lg border border-default p-3 bg-muted/5 space-y-2">
             <p class="font-semibold text-highlighted">Status Alur Persetujuan</p>
             <div class="space-y-2">
-              <!-- Step 1: Manager -->
+              <!-- Step 0: Atasan Langsung (jika berbeda dari Manager Dept) -->
+              <div
+                v-if="selectedRecord.supervisor_nik || selectedRecord.supervisor_name || selectedRecord.approval_step === 'supervisor'"
+                class="flex items-center justify-between p-2 rounded bg-default border border-default"
+              >
+                <div>
+                  <p class="font-medium text-highlighted">1. Atasan Langsung</p>
+                  <p class="text-[11px] text-muted">
+                    {{ selectedRecord.supervisor_name || 'Menunggu penentuan' }}
+                  </p>
+                </div>
+                <UBadge
+                  :color="selectedRecord.supervisor_status === 'approved' ? 'success' : (selectedRecord.supervisor_status === 'rejected' ? 'danger' : 'warning')"
+                  variant="soft"
+                  size="xs"
+                >
+                  {{ (selectedRecord.supervisor_status || 'pending').toUpperCase() }}
+                </UBadge>
+              </div>
+
+              <!-- Step Manager -->
               <div class="flex items-center justify-between p-2 rounded bg-default border border-default">
                 <div>
-                  <p class="font-medium text-highlighted">1. Manager Departemen</p>
+                  <p class="font-medium text-highlighted">
+                    {{ (selectedRecord.supervisor_nik || selectedRecord.supervisor_name || selectedRecord.approval_step === 'supervisor') ? '2. Manager Departemen' : '1. Manager Departemen' }}
+                  </p>
                   <p class="text-[11px] text-muted">
                     {{ selectedRecord.manager_name || 'Menunggu penentuan' }}
                   </p>
@@ -729,13 +836,15 @@ onMounted(load)
                 </UBadge>
               </div>
 
-              <!-- Step 2: GM (If requires_gm) -->
+              <!-- Step GM (If requires_gm) -->
               <div
                 v-if="selectedRecord.requires_gm"
                 class="flex items-center justify-between p-2 rounded bg-default border border-default"
               >
                 <div>
-                  <p class="font-medium text-highlighted">2. General Manager (GM)</p>
+                  <p class="font-medium text-highlighted">
+                    {{ (selectedRecord.supervisor_nik || selectedRecord.supervisor_name || selectedRecord.approval_step === 'supervisor') ? '3. General Manager (GM)' : '2. General Manager (GM)' }}
+                  </p>
                   <p class="text-[11px] text-muted">
                     {{ selectedRecord.gm_name || 'Riswan Septiawan (GM)' }}
                   </p>
@@ -749,11 +858,14 @@ onMounted(load)
                 </UBadge>
               </div>
 
-              <!-- Step 3: HRBP -->
+              <!-- Step HRBP -->
               <div class="flex items-center justify-between p-2 rounded bg-default border border-default">
                 <div>
                   <p class="font-medium text-highlighted">
-                    {{ selectedRecord.requires_gm ? '3. Manager HRBP' : '2. Manager HRBP' }}
+                    {{
+                      ((selectedRecord.supervisor_nik || selectedRecord.supervisor_name || selectedRecord.approval_step === 'supervisor') ? 1 : 0) +
+                      (selectedRecord.requires_gm ? 3 : 2)
+                    }}. Manager HRBP
                   </p>
                   <p class="text-[11px] text-muted">
                     {{ selectedRecord.hrbp_name || 'Akmal Rahman (HRBP)' }}
@@ -770,25 +882,49 @@ onMounted(load)
             </div>
           </div>
 
-          <!-- Parameter Informasi -->
-          <div class="grid grid-cols-2 gap-3">
-            <div class="p-2.5 rounded-lg border border-default bg-default space-y-1">
-              <span class="text-muted text-[11px] block">Jenis Hiring:</span>
-              <strong class="text-highlighted block">
-                {{ selectedRecord.hiring_type === 'replacement' ? 'Replacement (Penggantian)' : 'New Hiring' }}
-              </strong>
-              <div v-if="selectedRecord.hiring_type === 'replacement'" class="text-[11px] text-muted pt-1 border-t border-default">
-                Menggantikan: <strong>{{ selectedRecord.replaced_employee_name }}</strong> ({{ selectedRecord.replaced_employee_position }})
+          <!-- Detail Posisi yang Dibutuhkan -->
+          <div class="p-3 rounded-lg border border-default bg-default space-y-2">
+            <p class="font-semibold text-highlighted">Detail Posisi yang Dibutuhkan</p>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <span class="text-muted text-[11px] block">Title / Posisi:</span>
+                <strong class="text-highlighted">{{ selectedRecord.title || '-' }}</strong>
+              </div>
+              <div>
+                <span class="text-muted text-[11px] block">Level:</span>
+                <strong class="text-highlighted">
+                  {{ selectedRecord.position_level ? levelOptionLabel(selectedRecord.position_level) : '-' }}
+                </strong>
+              </div>
+              <div>
+                <span class="text-muted text-[11px] block">Departemen:</span>
+                <strong class="text-highlighted">{{ selectedRecord.department || '-' }}</strong>
+              </div>
+              <div>
+                <span class="text-muted text-[11px] block">Unit:</span>
+                <strong class="text-highlighted">{{ selectedRecord.unit || '-' }}</strong>
+              </div>
+              <div>
+                <span class="text-muted text-[11px] block">Jumlah Orang Dibutuhkan:</span>
+                <strong class="text-highlighted">{{ selectedRecord.quantity }} Orang</strong>
+              </div>
+              <div>
+                <span class="text-muted text-[11px] block">Status Hubungan Kerja:</span>
+                <strong class="text-highlighted">{{ (selectedRecord.employment_status || 'PKWT').toUpperCase() }}</strong>
+              </div>
+              <div>
+                <span class="text-muted text-[11px] block">Jenis Hiring:</span>
+                <strong class="text-highlighted">
+                  {{ selectedRecord.hiring_type === 'replacement' ? 'Replacement (Penggantian)' : 'New Hiring' }}
+                </strong>
+              </div>
+              <div>
+                <span class="text-muted text-[11px] block">Target Mulai:</span>
+                <strong class="text-highlighted">{{ selectedRecord.start_date ? formatDate(selectedRecord.start_date) : '-' }}</strong>
               </div>
             </div>
-            <div class="p-2.5 rounded-lg border border-default bg-default space-y-1">
-              <span class="text-muted text-[11px] block">Status Hubungan Kerja:</span>
-              <strong class="text-highlighted block">
-                {{ (selectedRecord.employment_status || 'PKWT').toUpperCase() }}
-              </strong>
-              <span class="text-muted text-[11px] block pt-1 border-t border-default">
-                Target Mulai: <strong class="text-highlighted">{{ selectedRecord.start_date ? formatDate(selectedRecord.start_date) : '-' }}</strong>
-              </span>
+            <div v-if="selectedRecord.hiring_type === 'replacement'" class="text-[11px] text-muted pt-2 border-t border-default">
+              Menggantikan: <strong class="text-highlighted">{{ selectedRecord.replaced_employee_name }}</strong> ({{ selectedRecord.replaced_employee_position }})
             </div>
           </div>
 
@@ -820,15 +956,30 @@ onMounted(load)
             </div>
           </div>
 
-          <!-- Deskripsi & Catatan -->
+          <!-- Alasan Kebutuhan, Jobdesc, Job Requirement, KPI & Catatan -->
           <div v-if="selectedRecord.description" class="p-2.5 rounded-lg border border-default bg-default space-y-1">
-            <span class="text-muted text-[11px] block">Deskripsi / Justifikasi Kebutuhan:</span>
+            <span class="text-muted text-[11px] block font-semibold">Alasan Kebutuhan:</span>
             <p class="text-highlighted whitespace-pre-wrap">{{ selectedRecord.description }}</p>
+          </div>
+
+          <div v-if="selectedRecord.jobdesc" class="p-2.5 rounded-lg border border-default bg-default space-y-1">
+            <span class="text-muted text-[11px] block font-semibold">Jobdesc (Deskripsi Pekerjaan):</span>
+            <p class="text-highlighted whitespace-pre-wrap">{{ selectedRecord.jobdesc }}</p>
+          </div>
+
+          <div v-if="selectedRecord.job_requirement" class="p-2.5 rounded-lg border border-default bg-default space-y-1">
+            <span class="text-muted text-[11px] block font-semibold">Job Requirement (Kualifikasi):</span>
+            <p class="text-highlighted whitespace-pre-wrap">{{ selectedRecord.job_requirement }}</p>
+          </div>
+
+          <div v-if="selectedRecord.kpi" class="p-2.5 rounded-lg border border-default bg-default space-y-1">
+            <span class="text-muted text-[11px] block font-semibold">KPI (Key Performance Indicators):</span>
+            <p class="text-highlighted whitespace-pre-wrap">{{ selectedRecord.kpi }}</p>
           </div>
 
           <div v-if="selectedRecord.hrd_notes" class="p-2.5 rounded-lg border border-danger/20 bg-danger/5 space-y-1 text-danger">
             <span class="font-semibold text-[11px] block">Catatan HRD / Reviewer:</span>
-            <p>{{ selectedRecord.hrd_notes }}</p>
+            <p class="whitespace-pre-wrap">{{ selectedRecord.hrd_notes }}</p>
           </div>
         </div>
 

@@ -18,6 +18,7 @@ const allVacancies = ref([])
 const recruiters = ref([])
 const allEmployees = ref([])
 const positionTitles = ref([])
+const positionLevels = ref(['Jr.', 'Md.', 'Sr.'])
 const departments = ref([])
 const units = ref([])
 const search = ref('')
@@ -40,6 +41,7 @@ const manualForm = reactive({
   input_mode: 'manual_record',
   requester_nik: '',
   title: '',
+  position_level: '',
   department: '',
   unit: '',
   quantity: 1,
@@ -60,6 +62,9 @@ const manualForm = reactive({
   vacancy_link_mode: 'none',
   vacancy_id: '',
   description: '',
+  jobdesc: '',
+  job_requirement: '',
+  kpi: '',
   hrd_notes: '',
 })
 
@@ -144,6 +149,19 @@ function getInitials(name) {
   const parts = String(name).trim().split(/\s+/)
   if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase()
   return (parts[0][0] + parts[1][0]).toUpperCase()
+}
+
+function levelOptionLabel(level) {
+  switch (level) {
+    case 'Jr.':
+      return 'Jr. (Junior)'
+    case 'Md.':
+      return 'Md. (Middle)'
+    case 'Sr.':
+      return 'Sr. (Senior)'
+    default:
+      return level
+  }
 }
 
 const stats = computed(() => {
@@ -249,6 +267,7 @@ const filteredRecords = computed(() => {
     const matchesKeyword =
       !keyword ||
       (record.title || '').toLowerCase().includes(keyword) ||
+      (record.position_level || '').toLowerCase().includes(keyword) ||
       (record.department || '').toLowerCase().includes(keyword) ||
       (record.unit || '').toLowerCase().includes(keyword) ||
       requesterName.toLowerCase().includes(keyword) ||
@@ -280,6 +299,9 @@ async function load() {
     recruiters.value = optsRes.data.recruiters || []
     allEmployees.value = optsRes.data.all_employees || []
     positionTitles.value = optsRes.data.position_titles || []
+    positionLevels.value = optsRes.data.position_levels?.length
+      ? optsRes.data.position_levels
+      : ['Jr.', 'Md.', 'Sr.']
     departments.value = optsRes.data.departments || []
     units.value = optsRes.data.units || []
   } catch (error) {
@@ -304,6 +326,7 @@ function openManualDialog() {
     input_mode: 'manual_record',
     requester_nik: '',
     title: '',
+    position_level: '',
     department: '',
     unit: '',
     quantity: 1,
@@ -324,6 +347,9 @@ function openManualDialog() {
     vacancy_link_mode: 'none',
     vacancy_id: '',
     description: '',
+    jobdesc: '',
+    job_requirement: '',
+    kpi: '',
     hrd_notes: '',
   })
   manualSubordinateSearch.value = ''
@@ -423,6 +449,7 @@ async function submitManualRequest() {
       input_mode: manualForm.input_mode,
       requester_nik: manualForm.requester_nik,
       title: manualForm.title.trim(),
+      position_level: manualForm.position_level || null,
       department: manualForm.department,
       unit: manualForm.unit,
       quantity: Number(manualForm.quantity) || 1,
@@ -450,6 +477,9 @@ async function submitManualRequest() {
       vacancy_id:
         manualForm.vacancy_link_mode === 'existing' ? manualForm.vacancy_id || null : null,
       description: manualForm.description || null,
+      jobdesc: manualForm.jobdesc || null,
+      job_requirement: manualForm.job_requirement || null,
+      kpi: manualForm.kpi || null,
       hrd_notes: manualForm.hrd_notes || null,
     }
 
@@ -567,6 +597,8 @@ function getApprovalPillTone(item) {
   if (item.status === 'rejected') return 'danger'
   if (item.status === 'approved' || item.approval_step === 'completed') return 'success'
   switch (item.approval_step) {
+    case 'supervisor':
+      return 'warning'
     case 'manager':
       return 'warning'
     case 'gm':
@@ -582,6 +614,8 @@ function getApprovalStepLabel(item) {
   if (item.status === 'rejected') return 'Ditolak'
   if (item.status === 'approved' || item.approval_step === 'completed') return 'Disetujui'
   switch (item.approval_step) {
+    case 'supervisor':
+      return 'Menunggu Atasan Langsung'
     case 'manager':
       return 'Menunggu Manager Dept'
     case 'gm':
@@ -641,23 +675,48 @@ function getStepStateLabel(status) {
   return 'Belum Dimulai'
 }
 
+function formatRequesterMeta(requester) {
+  if (!requester) return ''
+  const pos = [requester.posisi_level, requester.posisi_title || requester.jabatan]
+    .filter(Boolean)
+    .join(' ')
+  const org = [requester.departement, requester.unit].filter(Boolean).join(' / ')
+  return [pos, org].filter(Boolean).join(' · ')
+}
+
 const approvalTimeline = computed(() => {
   const item = selectedRecord.value
   if (!item) return []
-  const steps = [
-    {
-      number: 1,
-      role: 'Manager Departemen',
-      name: item.manager_name || 'Menunggu penentuan',
-      status: item.manager_status || 'pending',
-      notes: item.manager_notes,
-      approvedAt: item.manager_approved_at,
-      isCurrent: item.status === 'pending' && item.approval_step === 'manager',
-    },
-  ]
+  const steps = []
+  let num = 1
+
+  if (item.supervisor_nik || item.supervisor_name || item.approval_step === 'supervisor') {
+    steps.push({
+      number: num++,
+      role: 'Atasan Langsung',
+      name: item.supervisor_name || 'Menunggu penentuan',
+      status: item.supervisor_status || (item.approval_step === 'supervisor' ? 'pending' : 'waiting'),
+      notes: item.supervisor_notes,
+      approvedAt: item.supervisor_approved_at,
+      isCurrent: item.status === 'pending' && item.approval_step === 'supervisor',
+    })
+  }
+
+  steps.push({
+    number: num++,
+    role: 'Manager Departemen',
+    name: item.manager_name || 'Menunggu penentuan',
+    status:
+      item.manager_status ||
+      (item.approval_step === 'manager' ? 'pending' : 'waiting'),
+    notes: item.manager_notes,
+    approvedAt: item.manager_approved_at,
+    isCurrent: item.status === 'pending' && item.approval_step === 'manager',
+  })
+
   if (item.requires_gm) {
     steps.push({
-      number: 2,
+      number: num++,
       role: 'General Manager (GM)',
       name: item.gm_name || 'General Manager',
       status: item.gm_status || (item.approval_step === 'gm' ? 'pending' : 'waiting'),
@@ -666,8 +725,9 @@ const approvalTimeline = computed(() => {
       isCurrent: item.status === 'pending' && item.approval_step === 'gm',
     })
   }
+
   steps.push({
-    number: item.requires_gm ? 3 : 2,
+    number: num++,
     role: 'Manager HRBP',
     name: item.hrbp_name || 'Manager HRBP',
     status: item.hrbp_status || (item.approval_step === 'hrbp' ? 'pending' : 'waiting'),
@@ -675,6 +735,7 @@ const approvalTimeline = computed(() => {
     approvedAt: item.hrbp_approved_at,
     isCurrent: item.status === 'pending' && item.approval_step === 'hrbp',
   })
+
   return steps
 })
 
@@ -827,9 +888,14 @@ onMounted(load)
                 {{ getInitials(item.requester?.nama_karyawan || item.requester_nik) }}
               </div>
               <div class="min-w-0">
-                <p class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  {{ item.title }}
-                </p>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <p class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {{ item.title }}
+                  </p>
+                  <span v-if="item.position_level" class="req-meta-chip">
+                    {{ item.position_level }}
+                  </span>
+                </div>
                 <p class="truncate text-xs text-slate-500 dark:text-slate-400">
                   {{ item.requester?.nama_karyawan || item.requester_nik }} •
                   {{ item.department || '-' }}
@@ -946,9 +1012,14 @@ onMounted(load)
               </td>
 
               <td>
-                <p class="font-semibold text-slate-900 dark:text-slate-100">{{ item.title }}</p>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <p class="font-semibold text-slate-900 dark:text-slate-100">{{ item.title }}</p>
+                  <span v-if="item.position_level" class="req-meta-chip">
+                    {{ item.position_level }}
+                  </span>
+                </div>
                 <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  {{ item.unit || '-' }} •
+                  {{ item.department || '-' }} / {{ item.unit || '-' }} •
                   <strong class="font-semibold text-slate-700 dark:text-slate-200">
                     {{ item.quantity }} Orang
                   </strong>
@@ -1124,7 +1195,7 @@ onMounted(load)
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2.5">
               <h3 class="truncate text-lg font-bold text-slate-900 dark:text-slate-100">
-                {{ selectedRecord.title }}
+                Detail Pengajuan Manpower
               </h3>
               <span
                 class="req-pill"
@@ -1139,8 +1210,9 @@ onMounted(load)
               <strong class="font-semibold text-slate-700 dark:text-slate-200">
                 {{ selectedRecord.requester?.nama_karyawan || selectedRecord.requester_nik }}
               </strong>
-              • {{ selectedRecord.department || '-' }} / {{ selectedRecord.unit || '-' }} •
-              {{ selectedRecord.quantity }} Orang
+              <span v-if="formatRequesterMeta(selectedRecord.requester)">
+                ({{ formatRequesterMeta(selectedRecord.requester) }})
+              </span>
             </p>
           </div>
           <button
@@ -1204,52 +1276,72 @@ onMounted(load)
             </div>
           </div>
 
-          <!-- Ringkasan Informasi -->
-          <div class="req-info-grid">
-            <div class="req-info-item">
-              <span class="req-info-label">Jenis Kebutuhan</span>
-              <span class="req-info-value">
-                {{
-                  selectedRecord.hiring_type === 'replacement'
-                    ? 'Replacement (Penggantian)'
-                    : 'New Hiring (Posisi Baru)'
-                }}
-              </span>
-            </div>
-            <div class="req-info-item">
-              <span class="req-info-label">Kontrak &amp; Jumlah</span>
-              <span class="req-info-value">
-                {{ (selectedRecord.employment_status || 'PKWT').toUpperCase() }} •
-                {{ selectedRecord.quantity }} Orang
-              </span>
-            </div>
-            <div class="req-info-item">
-              <span class="req-info-label">Direct Report</span>
-              <span class="req-info-value">{{ selectedRecord.direct_report_name || '-' }}</span>
-            </div>
-            <div class="req-info-item">
-              <span class="req-info-label">PIC Recruiter (HR)</span>
-              <span class="req-info-value">
-                {{ selectedRecord.pic_hiring_name || 'Belum di-assign' }}
-              </span>
-            </div>
-            <div class="req-info-item">
-              <span class="req-info-label">Tanggal Pengajuan</span>
-              <span class="req-info-value">
-                {{ formatDate(selectedRecord.request_date || selectedRecord.created_at) }}
-              </span>
-            </div>
-            <div class="req-info-item">
-              <span class="req-info-label">Target Mulai / Selesai</span>
-              <span class="req-info-value">
-                {{ selectedRecord.start_date ? formatDate(selectedRecord.start_date) : '-' }}
-                <template v-if="selectedRecord.finished_date">
-                  →
-                  <span class="text-emerald-600 dark:text-emerald-400">
-                    {{ formatDate(selectedRecord.finished_date) }}
-                  </span>
-                </template>
-              </span>
+          <!-- Detail Posisi yang Dibutuhkan (Highlight di tengah) -->
+          <div class="space-y-2">
+            <p class="req-section-title">Detail Posisi yang Dibutuhkan</p>
+            <div class="req-info-grid">
+              <div class="req-info-item">
+                <span class="req-info-label">Title / Posisi</span>
+                <span class="req-info-value">{{ selectedRecord.title || '-' }}</span>
+              </div>
+              <div class="req-info-item">
+                <span class="req-info-label">Level</span>
+                <span class="req-info-value">
+                  {{ selectedRecord.position_level ? levelOptionLabel(selectedRecord.position_level) : '-' }}
+                </span>
+              </div>
+              <div class="req-info-item">
+                <span class="req-info-label">Departemen</span>
+                <span class="req-info-value">{{ selectedRecord.department || '-' }}</span>
+              </div>
+              <div class="req-info-item">
+                <span class="req-info-label">Unit</span>
+                <span class="req-info-value">{{ selectedRecord.unit || '-' }}</span>
+              </div>
+              <div class="req-info-item">
+                <span class="req-info-label">Jumlah Orang Dibutuhkan</span>
+                <span class="req-info-value">{{ selectedRecord.quantity }} Orang</span>
+              </div>
+              <div class="req-info-item">
+                <span class="req-info-label">Status Hubungan Kerja</span>
+                <span class="req-info-value">
+                  {{ (selectedRecord.employment_status || 'PKWT').toUpperCase() }}
+                </span>
+              </div>
+              <div class="req-info-item">
+                <span class="req-info-label">Jenis Kebutuhan</span>
+                <span class="req-info-value">
+                  {{
+                    selectedRecord.hiring_type === 'replacement'
+                      ? 'Replacement (Penggantian)'
+                      : 'New Hiring (Posisi Baru)'
+                  }}
+                </span>
+              </div>
+              <div class="req-info-item">
+                <span class="req-info-label">Direct Report</span>
+                <span class="req-info-value">{{ selectedRecord.direct_report_name || '-' }}</span>
+              </div>
+              <div class="req-info-item">
+                <span class="req-info-label">PIC Recruiter (HR)</span>
+                <span class="req-info-value">
+                  {{ selectedRecord.pic_hiring_name || 'Belum di-assign' }}
+                </span>
+              </div>
+              <div class="req-info-item">
+                <span class="req-info-label">Tanggal Pengajuan / Target</span>
+                <span class="req-info-value">
+                  {{ formatDate(selectedRecord.request_date || selectedRecord.created_at) }}
+                  <span class="font-normal text-slate-400">•</span>
+                  {{ selectedRecord.start_date ? formatDate(selectedRecord.start_date) : '-' }}
+                  <template v-if="selectedRecord.finished_date">
+                    →
+                    <span class="text-emerald-600 dark:text-emerald-400">
+                      {{ formatDate(selectedRecord.finished_date) }}
+                    </span>
+                  </template>
+                </span>
+              </div>
             </div>
           </div>
 
@@ -1329,11 +1421,35 @@ onMounted(load)
             </div>
           </div>
 
-          <!-- Justifikasi -->
+          <!-- Alasan Kebutuhan -->
           <div v-if="selectedRecord.description" class="req-section-box">
-            <p class="req-section-title mb-2">Justifikasi &amp; Kualifikasi Kebutuhan</p>
+            <p class="req-section-title mb-2">Alasan Kebutuhan</p>
             <p class="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">
               {{ selectedRecord.description }}
+            </p>
+          </div>
+
+          <!-- Jobdesc -->
+          <div v-if="selectedRecord.jobdesc" class="req-section-box">
+            <p class="req-section-title mb-2">Jobdesc (Deskripsi Pekerjaan)</p>
+            <p class="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+              {{ selectedRecord.jobdesc }}
+            </p>
+          </div>
+
+          <!-- Job Requirement -->
+          <div v-if="selectedRecord.job_requirement" class="req-section-box">
+            <p class="req-section-title mb-2">Job Requirement (Kualifikasi)</p>
+            <p class="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+              {{ selectedRecord.job_requirement }}
+            </p>
+          </div>
+
+          <!-- KPI -->
+          <div v-if="selectedRecord.kpi" class="req-section-box">
+            <p class="req-section-title mb-2">KPI (Key Performance Indicators)</p>
+            <p class="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+              {{ selectedRecord.kpi }}
             </p>
           </div>
 
@@ -1826,22 +1942,32 @@ onMounted(load)
 
             <!-- 3. Detail Posisi & Penempatan -->
             <div class="space-y-3.5">
-              <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
                 <div>
                   <label class="req-label">
-                    Nama Posisi / Jabatan <span class="text-rose-500">*</span>
+                    Title / Nama Posisi <span class="text-rose-500">*</span>
                   </label>
                   <input
                     v-model="manualForm.title"
                     type="text"
                     list="manual-position-titles"
                     required
-                    placeholder="Pilih atau ketik nama posisi..."
+                    placeholder="Pilih atau ketik posisi..."
                     class="req-control"
                   />
                   <datalist id="manual-position-titles">
                     <option v-for="title in positionTitles" :key="title" :value="title" />
                   </datalist>
+                </div>
+
+                <div>
+                  <label class="req-label">Level</label>
+                  <select v-model="manualForm.position_level" class="req-control">
+                    <option value="">Pilih level...</option>
+                    <option v-for="lvl in positionLevels" :key="lvl" :value="lvl">
+                      {{ levelOptionLabel(lvl) }}
+                    </option>
+                  </select>
                 </div>
 
                 <div>
@@ -2048,25 +2174,58 @@ onMounted(load)
               </div>
             </div>
 
-            <!-- 6. Justifikasi & Catatan HRD -->
-            <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <!-- 6. Alasan Kebutuhan, Jobdesc, Job Requirement, KPI & Catatan HRD -->
+            <div class="space-y-3.5">
               <div>
-                <label class="req-label">Justifikasi / Deskripsi Kebutuhan</label>
+                <label class="req-label">Alasan Kebutuhan</label>
                 <textarea
                   v-model="manualForm.description"
                   rows="3"
-                  placeholder="Alasan penambahan / penggantian posisi dan ringkasan tugas..."
+                  placeholder="Jelaskan alasan mengapa membutuhkan tambahan / penggantian orang pada posisi ini..."
                   class="req-control req-textarea"
                 />
               </div>
-              <div>
-                <label class="req-label">Catatan HRD</label>
-                <textarea
-                  v-model="manualForm.hrd_notes"
-                  rows="3"
-                  placeholder="Contoh: Rekap manual proses hiring yang sudah berjalan sejak bulan lalu..."
-                  class="req-control req-textarea"
-                />
+
+              <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label class="req-label">Jobdesc (Deskripsi Pekerjaan)</label>
+                  <textarea
+                    v-model="manualForm.jobdesc"
+                    rows="4"
+                    placeholder="Tuliskan tugas pokok dan tanggung jawab utama posisi ini..."
+                    class="req-control req-textarea"
+                  />
+                </div>
+                <div>
+                  <label class="req-label">Job Requirement (Kualifikasi)</label>
+                  <textarea
+                    v-model="manualForm.job_requirement"
+                    rows="4"
+                    placeholder="Tuliskan pendidikan, pengalaman, keahlian teknis, dan kualifikasi umum..."
+                    class="req-control req-textarea"
+                  />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label class="req-label">KPI (Key Performance Indicators)</label>
+                  <textarea
+                    v-model="manualForm.kpi"
+                    rows="3"
+                    placeholder="Tuliskan target kinerja / indikator keberhasilan posisi ini..."
+                    class="req-control req-textarea"
+                  />
+                </div>
+                <div>
+                  <label class="req-label">Catatan HRD</label>
+                  <textarea
+                    v-model="manualForm.hrd_notes"
+                    rows="3"
+                    placeholder="Contoh: Rekap manual proses hiring yang sudah berjalan sejak bulan lalu..."
+                    class="req-control req-textarea"
+                  />
+                </div>
               </div>
             </div>
           </div>
