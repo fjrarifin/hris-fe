@@ -340,7 +340,7 @@ function openManualDialog() {
     subordinates: [],
     requires_gm: false,
     request_date: todayYmd(),
-    start_date: '',
+    start_date: todayYmd(),
     finished_date: '',
     hiring_status: 'ongoing',
     pic_hiring_nik: '',
@@ -465,7 +465,7 @@ async function submitManualRequest() {
       })),
       requires_gm: Boolean(manualForm.requires_gm),
       request_date: manualForm.request_date || todayYmd(),
-      start_date: manualForm.start_date || null,
+      start_date: isManualRecord ? manualForm.start_date || todayYmd() : null,
       finished_date: isManualRecord ? manualForm.finished_date || null : null,
       hiring_status: isManualRecord ? manualForm.hiring_status : 'pending',
       pic_hiring_nik: manualForm.pic_hiring_nik || null,
@@ -505,7 +505,7 @@ function openDecideDialog(item) {
     vacancy_link_mode: item.vacancy_id ? 'existing' : 'new',
     vacancy_id: item.vacancy_id || '',
     pic_hiring_nik: item.pic_hiring_nik || '',
-    start_date: toDateInput(item.start_date),
+    start_date: '',
     finished_date: toDateInput(item.finished_date),
   })
   decideDialogOpen.value = true
@@ -984,7 +984,7 @@ onMounted(load)
               <th>Alur Approval</th>
               <th>Status Hiring</th>
               <th>PIC Hiring</th>
-              <th>Target / Selesai</th>
+              <th>Mulai / Selesai</th>
               <th class="text-right">Aksi</th>
             </tr>
           </thead>
@@ -1102,6 +1102,9 @@ onMounted(load)
                 <div class="space-y-0.5 text-xs">
                   <p v-if="item.start_date" class="font-medium text-slate-700 dark:text-slate-200">
                     Mulai: {{ formatDate(item.start_date) }}
+                  </p>
+                  <p v-else class="italic text-slate-400 dark:text-slate-500">
+                    Menunggu approval
                   </p>
                   <p
                     v-if="item.finished_date"
@@ -1329,17 +1332,26 @@ onMounted(load)
                 </span>
               </div>
               <div class="req-info-item">
-                <span class="req-info-label">Tanggal Pengajuan / Target</span>
+                <span class="req-info-label">Tanggal Pengajuan</span>
                 <span class="req-info-value">
                   {{ formatDate(selectedRecord.request_date || selectedRecord.created_at) }}
-                  <span class="font-normal text-slate-400">•</span>
-                  {{ selectedRecord.start_date ? formatDate(selectedRecord.start_date) : '-' }}
-                  <template v-if="selectedRecord.finished_date">
-                    →
-                    <span class="text-emerald-600 dark:text-emerald-400">
-                      {{ formatDate(selectedRecord.finished_date) }}
-                    </span>
+                </span>
+              </div>
+              <div class="req-info-item">
+                <span class="req-info-label">Mulai / Selesai Hiring</span>
+                <span class="req-info-value">
+                  <template v-if="selectedRecord.start_date">
+                    {{ formatDate(selectedRecord.start_date) }}
+                    <template v-if="selectedRecord.finished_date">
+                      →
+                      <span class="text-emerald-600 dark:text-emerald-400">
+                        {{ formatDate(selectedRecord.finished_date) }}
+                      </span>
+                    </template>
                   </template>
+                  <span v-else class="font-normal italic text-slate-400 dark:text-slate-500">
+                    Otomatis saat approval selesai
+                  </span>
                 </span>
               </div>
             </div>
@@ -1746,7 +1758,7 @@ onMounted(load)
 
             <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <div>
-                <label class="req-label">Target Mulai</label>
+                <label class="req-label">Tanggal Mulai Hiring</label>
                 <input v-model="hiringForm.start_date" type="date" class="req-control" />
               </div>
               <div>
@@ -2137,16 +2149,19 @@ onMounted(load)
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              <div v-if="manualForm.input_mode === 'manual_record'" class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <div>
-                  <label class="req-label">Target / Tanggal Mulai Hiring</label>
+                  <label class="req-label">Tanggal Mulai Hiring</label>
                   <input v-model="manualForm.start_date" type="date" class="req-control" />
                 </div>
-                <div v-if="manualForm.input_mode === 'manual_record'">
+                <div>
                   <label class="req-label">Tanggal Selesai (Opsional)</label>
                   <input v-model="manualForm.finished_date" type="date" class="req-control" />
                 </div>
               </div>
+              <p v-else class="text-xs text-slate-500 dark:text-slate-400">
+                Tanggal Mulai Hiring akan terisi otomatis saat seluruh persetujuan (hingga Manager HRBP) selesai.
+              </p>
 
               <div>
                 <label class="req-label">Link Lowongan Kerja</label>

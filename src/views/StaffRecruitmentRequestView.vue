@@ -338,7 +338,7 @@ onMounted(load)
             <tr class="text-left text-muted border-b border-default">
               <th class="p-3">Posisi & Kebutuhan</th>
               <th class="p-3">Jenis & Kontrak</th>
-              <th class="p-3">Target Mulai</th>
+              <th class="p-3">Mulai Hiring</th>
               <th class="p-3">Persetujuan</th>
               <th class="p-3">Status Hiring</th>
               <th class="p-3">PIC Hiring</th>
@@ -386,7 +386,7 @@ onMounted(load)
               </td>
               <td class="p-3 text-xs text-highlighted">
                 <p v-if="item.start_date" class="font-medium">{{ formatDate(item.start_date) }}</p>
-                <p v-else class="text-muted italic">Tidak ditentukan</p>
+                <p v-else class="text-muted italic">Menunggu approval</p>
                 <p class="text-[11px] text-muted">Diajukan: {{ formatDate(item.request_date || item.created_at) }}</p>
               </td>
               <td class="p-3">
@@ -573,7 +573,7 @@ onMounted(load)
             </div>
           </div>
 
-          <!-- 3. Direct Report & Subordinate -->
+          <!-- 3. Direct Report & Info Mulai Hiring -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div>
               <label class="mb-1 block text-xs font-medium text-muted">
@@ -597,14 +597,11 @@ onMounted(load)
             </div>
             <div>
               <label class="mb-1 block text-xs font-medium text-muted">
-                Target Mulai / Bergabung (Start Date)
+                Tanggal Mulai Hiring
               </label>
-              <input
-                v-model="form.start_date"
-                type="date"
-                :class="formControlClass"
-              />
-              <p class="mt-0.5 text-[11px] text-muted">Target karyawan mulai dibutuhkan.</p>
+              <div class="rounded-md border border-dashed border-default bg-muted/10 px-3 py-2 text-xs text-muted">
+                Terisi otomatis pada tanggal seluruh persetujuan (hingga Manager HRBP) selesai.
+              </div>
             </div>
           </div>
 
@@ -919,8 +916,10 @@ onMounted(load)
                 </strong>
               </div>
               <div>
-                <span class="text-muted text-[11px] block">Target Mulai:</span>
-                <strong class="text-highlighted">{{ selectedRecord.start_date ? formatDate(selectedRecord.start_date) : '-' }}</strong>
+                <span class="text-muted text-[11px] block">Tanggal Mulai Hiring:</span>
+                <strong class="text-highlighted">
+                  {{ selectedRecord.start_date ? formatDate(selectedRecord.start_date) : 'Otomatis saat approval selesai' }}
+                </strong>
               </div>
             </div>
             <div v-if="selectedRecord.hiring_type === 'replacement'" class="text-[11px] text-muted pt-2 border-t border-default">
