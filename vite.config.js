@@ -7,6 +7,7 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 
 // https://vite.dev/config/
 export default defineConfig({
+  cacheDir: fileURLToPath(new URL('./node_modules/.vite-hris', import.meta.url)),
   plugins: [
     vue(),
     ui({

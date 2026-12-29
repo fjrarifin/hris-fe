@@ -795,6 +795,63 @@ onMounted(loadDashboard)
         />
       </div>
 
+      <!-- Saldo Target Review CSAT Bulanan (hanya muncul jika HRD sudah generate QR aktif) -->
+      <section v-if="dashboard.csat_target" class="ess-card p-4 sm:p-5">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-sm font-bold text-highlighted sm:text-base">
+                Target Review CSAT — {{ dashboard.csat_target.period_label }}
+              </h3>
+              <UBadge
+                v-if="dashboard.csat_target.has_target"
+                :label="
+                  dashboard.csat_target.status === 'achieved'
+                    ? dashboard.csat_target.surplus > 0
+                      ? `Tercapai (+${dashboard.csat_target.surplus})`
+                      : 'Target Tercapai'
+                    : `Kurang ${dashboard.csat_target.remaining} review`
+                "
+                :color="dashboard.csat_target.status === 'achieved' ? 'success' : 'warning'"
+                variant="subtle"
+              />
+              <UBadge v-else label="QR Aktif" color="info" variant="subtle" />
+            </div>
+            <p class="mt-1 text-xs text-muted">
+              <template v-if="dashboard.csat_target.has_target">
+                Review valid bulan ini:
+                <strong class="text-highlighted">{{ dashboard.csat_target.achieved }}</strong> /
+                <strong class="text-highlighted">{{ dashboard.csat_target.target }}</strong>
+              </template>
+              <template v-else>
+                Review valid bulan ini:
+                <strong class="text-highlighted">{{ dashboard.csat_target.achieved }}</strong>
+                <span> · Target bulanan belum ditetapkan</span>
+              </template>
+              <span v-if="dashboard.csat_target.achieved > 0">
+                · CSAT {{ dashboard.csat_target.csat_pct }}% ({{ dashboard.csat_target.csat_avg }}★)
+              </span>
+            </p>
+          </div>
+          <div
+            v-if="dashboard.csat_target.has_target"
+            class="text-right text-lg font-bold tabular-nums text-primary sm:text-xl"
+          >
+            {{ dashboard.csat_target.progress_pct }}%
+          </div>
+        </div>
+        <div
+          v-if="dashboard.csat_target.has_target"
+          class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"
+        >
+          <div
+            class="h-full rounded-full transition-all"
+            :class="dashboard.csat_target.status === 'achieved' ? 'bg-emerald-500' : 'bg-blue-600'"
+            :style="{ width: `${Math.min(100, dashboard.csat_target.progress_pct)}%` }"
+          ></div>
+        </div>
+      </section>
+
       <!-- Ringkasan Bulan Berjalan & Layanan Mandiri -->
       <section v-if="dashboard.monthly_insights" class="ess-card p-4 sm:p-5">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

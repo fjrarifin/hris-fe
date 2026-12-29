@@ -285,6 +285,10 @@ export function getHrPerformanceReviews(params) {
   return api.get('/hr/talent/reviews', { params })
 }
 
+export function getHrPerformanceReview(id) {
+  return api.get(`/hr/talent/reviews/${id}`)
+}
+
 export function createHrPerformanceReview(payload) {
   return api.post('/hr/talent/reviews', payload)
 }

@@ -153,6 +153,12 @@ const router = createRouter({
       meta: { title: 'Buku Tamu Digital (Visitor Pass)' },
     },
     {
+      path: '/nilai/:token',
+      name: 'public-employee-csat',
+      component: () => import('../views/PublicEmployeeCsatView.vue'),
+      meta: { title: 'Penilaian Pelayanan Karyawan' },
+    },
+    {
       path: '/login',
       name: 'login',
       component: LoginView,
@@ -321,6 +327,12 @@ const router = createRouter({
           name: 'staff-team-attendances',
           component: StaffTeamAttendanceView,
           meta: { title: 'Kehadiran Tim', levels: [3], menuKey: 'staff-team-attendances' },
+        },
+        {
+          path: 'staff/team-csat',
+          name: 'staff-team-csat',
+          component: () => import('../views/StaffTeamCsatView.vue'),
+          meta: { title: 'CSAT & NPS Tim', levels: [3], menuKey: 'staff-team-csat' },
         },
         {
           path: 'staff/guide',
@@ -594,6 +606,12 @@ const router = createRouter({
           name: 'hr-talent-reviews',
           component: HrPerformanceReviewView,
           meta: { title: 'Performance Review', levels: [2], menuKey: 'hr-talent-reviews' },
+        },
+        {
+          path: 'hr/talent/csat',
+          name: 'hr-talent-csat',
+          component: () => import('../views/HrTalentCsatView.vue'),
+          meta: { title: 'Survei CSAT & NPS', levels: [0, 1, 2], menuKey: 'hr-talent-csat' },
         },
         {
           path: 'hr/recruitment/dashboard',

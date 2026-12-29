@@ -1,8 +1,10 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import EmployeeCsatReferenceCard from '../components/EmployeeCsatReferenceCard.vue'
 import {
   createHrPerformanceReview,
   getHrPerformancePeriods,
+  getHrPerformanceReview,
   getHrPerformanceReviews,
   getHrTalentOptions,
   updateHrPerformanceReviewStatus,
@@ -12,6 +14,8 @@ import { apiError } from '../utils/formatters'
 const options = ref({ employees: [], reviewers: [] })
 const periods = ref([])
 const records = ref([])
+const selectedReview = ref(null)
+const loadingDetail = ref(false)
 const message = ref('')
 const errorMessage = ref('')
 const form = reactive({ performance_period_id: '', employee_nik: '', reviewer_id: '' })
@@ -36,8 +40,22 @@ async function decide(item, status) {
   try {
     message.value = (await updateHrPerformanceReviewStatus(item.id, { status })).data.message
     await load()
+    if (selectedReview.value?.id === item.id) {
+      await openDetail(item)
+    }
   } catch (error) {
     errorMessage.value = apiError(error)
+  }
+}
+async function openDetail(item) {
+  loadingDetail.value = true
+  errorMessage.value = ''
+  try {
+    selectedReview.value = (await getHrPerformanceReview(item.id)).data
+  } catch (error) {
+    errorMessage.value = apiError(error)
+  } finally {
+    loadingDetail.value = false
   }
 }
 onMounted(load)
@@ -114,6 +132,13 @@ onMounted(load)
               <td class="p-3">{{ item.total_score }}</td>
               <td class="p-3">{{ item.status }}</td>
               <td class="space-x-2 p-3">
+                <UButton
+                  size="xs"
+                  label="Detail & CSAT"
+                  variant="soft"
+                  :loading="loadingDetail && selectedReview?.id === item.id"
+                  @click="openDetail(item)"
+                />
                 <template v-if="item.status === 'submitted'"
                   ><UButton size="xs" label="Setujui" @click="decide(item, 'approved')" /><UButton
                     size="xs"
@@ -127,5 +152,57 @@ onMounted(load)
           </tbody>
         </table></div
     ></UCard>
+
+    <UCard
+      v-if="selectedReview"
+      :title="`Detail Review & Referensi CSAT — ${selectedReview.employee?.nama_karyawan || selectedReview.employee_nik}`"
+    >
+      <div class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+          <div>
+            Periode: <strong>{{ selectedReview.period?.nama_periode || '-' }}</strong> · Reviewer:
+            <strong>{{ selectedReview.reviewer?.name || 'Belum ditentukan' }}</strong> · Skor KPI:
+            <strong>{{ selectedReview.total_score }}</strong> · Status:
+            <strong>{{ selectedReview.status }}</strong>
+          </div>
+          <UButton size="xs" variant="ghost" label="Tutup" @click="selectedReview = null" />
+        </div>
+
+        <EmployeeCsatReferenceCard
+          v-if="selectedReview.csat_reference"
+          :reference="selectedReview.csat_reference"
+          :employee-name="selectedReview.employee?.nama_karyawan"
+        />
+
+        <div v-if="selectedReview.items?.length" class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-left text-muted">
+                <th class="p-2.5">KPI</th>
+                <th class="p-2.5">Target</th>
+                <th class="p-2.5">Bobot</th>
+                <th class="p-2.5">Realisasi</th>
+                <th class="p-2.5">Skor</th>
+                <th class="p-2.5">Catatan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="kpiItem in selectedReview.items"
+                :key="kpiItem.id"
+                class="border-t border-default"
+              >
+                <td class="p-2.5 font-medium">{{ kpiItem.nama_kpi_snapshot }}</td>
+                <td class="p-2.5">{{ kpiItem.target_snapshot }} {{ kpiItem.satuan_snapshot }}</td>
+                <td class="p-2.5">{{ kpiItem.bobot_snapshot }}%</td>
+                <td class="p-2.5">{{ kpiItem.realisasi ?? '-' }}</td>
+                <td class="p-2.5 font-semibold">{{ kpiItem.score ?? '-' }}</td>
+                <td class="p-2.5 text-muted">{{ kpiItem.notes || '-' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </UCard>
   </section>
 </template>

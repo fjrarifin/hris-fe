@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import EmployeeCsatReferenceCard from '../components/EmployeeCsatReferenceCard.vue'
 import {
   getStaffPerformanceReview,
   getStaffPerformanceReviews,
@@ -99,6 +100,11 @@ onMounted(load)
     ></UCard>
     <UCard v-if="selected" :title="`Input Nilai - ${selected.employee?.nama_karyawan}`">
       <div class="space-y-4">
+        <EmployeeCsatReferenceCard
+          v-if="selected.csat_reference"
+          :reference="selected.csat_reference"
+          :employee-name="selected.employee?.nama_karyawan"
+        />
         <div
           v-for="item in selected.items"
           :key="item.id"
