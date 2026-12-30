@@ -380,7 +380,7 @@ onBeforeUnmount(() => {
           variant="subtle"
           icon="i-lucide-shield-check"
           title="Perlu Persetujuan Atasan Langsung"
-          description="Untuk level Staff, absensi selfie akan dikirim terlebih dahulu ke Atasan Langsung via Nova sebelum masuk ke rekap absensi."
+          description="Absensi selfie untuk jabatan Anda akan dikirim terlebih dahulu ke Atasan Langsung via Nova sebelum masuk ke rekap absensi."
           class="mb-5"
         />
 
