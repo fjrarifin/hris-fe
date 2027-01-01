@@ -1,156 +1,339 @@
 <script setup>
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { companyName } from './utils/seo'
 
-function alertCekStatus() {
-  alert(
-    'Cek Status: Silakan periksa kotak masuk email atau pesan WhatsApp Anda untuk informasi status terbaru mengenai lamaran Anda secara berkala.',
-  )
+const THEME_KEY = 'hp_career_theme'
+const route = useRoute()
+const router = useRouter()
+
+const theme = ref('light')
+const mobileMenuOpen = ref(false)
+
+function applyTheme(nextTheme) {
+  theme.value = nextTheme
+  document.documentElement.setAttribute('data-theme', nextTheme)
+  try {
+    localStorage.setItem(THEME_KEY, nextTheme)
+  } catch {
+    // Ignore storage unavailability
+  }
 }
+
+function toggleTheme() {
+  applyTheme(theme.value === 'light' ? 'dark' : 'light')
+}
+
+function toggleMobileMenu() {
+  mobileMenuOpen.value = !mobileMenuOpen.value
+}
+
+function closeMobileMenu() {
+  mobileMenuOpen.value = false
+}
+
+async function scrollToVacancies() {
+  closeMobileMenu()
+  if (route.path !== '/' && route.path !== '/jobs') {
+    await router.push('/jobs')
+  }
+  setTimeout(() => {
+    document.querySelector('#vacancies')?.scrollIntoView({ behavior: 'smooth' })
+  }, 40)
+}
+
+function handleKeydown(event) {
+  if (event.key === 'Escape' && mobileMenuOpen.value) {
+    closeMobileMenu()
+  }
+}
+
+onMounted(() => {
+  let initial = 'light'
+  try {
+    const saved = localStorage.getItem(THEME_KEY)
+    if (saved === 'dark' || saved === 'light') {
+      initial = saved
+    } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      initial = 'dark'
+    }
+  } catch {
+    initial = 'light'
+  }
+  applyTheme(initial)
+  window.addEventListener('keydown', handleKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleKeydown)
+})
 </script>
 
 <template>
-  <div class="career-shell">
-    <header class="site-header glass-panel">
-      <RouterLink to="/" class="brand" aria-label="Halaman utama career">
-        <!-- Pink/purple gradient circle with HP logo -->
-        <div class="brand-logo-custom">
-          <img src="/hompimplay_icon.png" alt="Logo Hompim Play" />
+  <div class="career-shell" :data-theme="theme">
+    <header class="hp-header">
+      <div class="hp-container hp-header-inner">
+        <RouterLink to="/" class="hp-brand" aria-label="Halaman utama karir HomPim Play" @click="closeMobileMenu">
+          <img src="/hompimplay_icon.png" alt="Logo HomPim Play" class="hp-brand-logo" />
+          <span class="hp-brand-divider" aria-hidden="true"></span>
+          <span class="hp-brand-label">Karir</span>
+        </RouterLink>
+
+        <nav class="hp-nav-desktop" aria-label="Navigasi utama">
+          <a href="#vacancies" class="hp-nav-link" @click.prevent="scrollToVacancies">
+            Daftar Lowongan
+          </a>
+          <a
+            href="https://www.hompimplay.id/about-us"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hp-nav-link"
+          >
+            Tentang HomPim Play
+          </a>
+        </nav>
+
+        <div class="hp-header-actions">
+          <button
+            type="button"
+            class="hp-btn-secondary hp-btn-sm"
+            :aria-label="theme === 'light' ? 'Aktifkan mode gelap' : 'Aktifkan mode terang'"
+            @click="toggleTheme"
+          >
+            {{ theme === 'light' ? 'Mode Gelap' : 'Mode Terang' }}
+          </button>
+
+          <button
+            type="button"
+            class="hp-btn-primary hp-btn-sm hp-header-cta"
+            @click="scrollToVacancies"
+          >
+            Cari Posisi
+          </button>
+
+          <button
+            type="button"
+            class="hp-btn-secondary hp-btn-sm hp-mobile-menu-btn"
+            :aria-expanded="String(mobileMenuOpen)"
+            aria-controls="career-mobile-nav"
+            aria-label="Buka menu navigasi"
+            @click="toggleMobileMenu"
+          >
+            {{ mobileMenuOpen ? 'Tutup' : 'Menu' }}
+          </button>
         </div>
-        <span class="brand-title-custom">Hompim Play Karir</span>
-      </RouterLink>
-      <nav aria-label="Navigasi utama">
-        <a href="https://www.hompimplay.id/about-us" target="_blank" rel="noopener noreferrer">
-          Tentang Kami
-        </a>
-        <RouterLink to="/jobs">Lowongan</RouterLink>
+      </div>
+
+      <nav
+        v-if="mobileMenuOpen"
+        id="career-mobile-nav"
+        class="hp-nav-mobile"
+        aria-label="Navigasi seluler"
+      >
+        <div class="hp-container hp-nav-mobile-inner">
+          <a href="#vacancies" class="hp-nav-mobile-link" @click.prevent="scrollToVacancies">
+            Daftar Lowongan
+          </a>
+          <a
+            href="https://www.hompimplay.id/about-us"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hp-nav-mobile-link"
+            @click="closeMobileMenu"
+          >
+            Tentang HomPim Play
+          </a>
+        </div>
       </nav>
-      <RouterLink to="/jobs" class="button button-small glass-button-header">Lihat Lowongan</RouterLink>
     </header>
+
     <main>
       <RouterView />
     </main>
-    <footer class="site-footer">
-      <div>
-        <strong>{{ companyName }} Karir</strong>
-        <p>Tumbuh, berkarya, dan membuat dampak bersama.</p>
+
+    <footer class="hp-footer">
+      <div class="hp-container hp-footer-inner">
+        <div class="hp-footer-brand">
+          <strong>{{ companyName }} Karir</strong>
+          <p>Portal rekrutmen resmi CV. 3 Detik (HomPim Play), Bandung. Terintegrasi dengan HRIS internal.</p>
+        </div>
+        <div class="hp-footer-meta">
+          <a href="https://www.hompimplay.id/about-us" target="_blank" rel="noopener noreferrer">
+            hompimplay.id
+          </a>
+          <span aria-hidden="true">|</span>
+          <span>&copy; {{ new Date().getFullYear() }} {{ companyName }}. Build by IT Dept HomPim Play.</span>
+        </div>
       </div>
-      <p>© {{ new Date().getFullYear() }} {{ companyName }}. Seluruh hak dilindungi.</p>
     </footer>
   </div>
 </template>
 
-<style>
-/* Scoped overrides for the app container logo & glass header */
-.brand-logo-custom {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 38px;
-  width: auto;
-  flex-shrink: 0;
+<style scoped>
+.hp-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background-color: var(--hp-header-bg);
+  border-bottom: 1px solid var(--hp-border);
 }
 
-.brand-logo-custom img {
+.hp-header-inner {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.hp-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding-right: 6px;
+}
+
+.hp-brand-logo {
   display: block;
   height: 38px;
   width: auto;
   object-fit: contain;
+  flex-shrink: 0;
 }
 
-.brand-title-custom {
-  font-size: 16px;
-  font-weight: 800;
-  color: #0f172a;
-  letter-spacing: -0.02em;
-  margin-left: 8px;
+.hp-brand-divider {
+  width: 1px;
+  height: 20px;
+  background-color: var(--hp-border-strong);
 }
 
-.cek-status-link-dummy {
-  cursor: pointer;
-}
-
-.glass-button-header {
-  background: rgba(255, 255, 255, 0.8) !important;
-  color: #0f172a !important;
-  border: 1px solid rgba(15, 23, 42, 0.08) !important;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05) !important;
+.hp-brand-label {
+  font-size: 14px;
   font-weight: 700;
-  transition: all 0.2s ease !important;
+  letter-spacing: -0.01em;
+  color: var(--hp-ink);
 }
 
-.glass-button-header:hover {
-  background: #ffffff !important;
-  transform: translateY(-1px) !important;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08) !important;
+.hp-nav-desktop {
+  display: none;
+  align-items: center;
+  gap: 24px;
 }
 
-/* Custom global overrides for frosted glass look on main layout headers */
-.site-header.glass-panel {
-  background: rgba(255, 255, 255, 0.65) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  border: 1px solid rgba(15, 23, 42, 0.08) !important;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04) !important;
+.hp-nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--hp-ink-secondary);
+  transition: color 0.15s ease;
 }
 
-.site-footer {
-  background: #090d16 !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
-  padding: 40px max(24px, calc((100% - 1200px) / 2)) !important;
-  position: relative;
-  z-index: 1;
+.hp-nav-link:hover {
+  color: var(--hp-brand-link);
 }
 
-.career-shell {
-  position: relative;
-  min-height: 100vh;
-  width: 100%;
-  background-color: #eef2f7;
-  overflow-x: clip;
+.hp-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-main {
-  position: relative;
-  z-index: 1;
+.hp-header-cta {
+  display: none;
 }
 
-/* Global Background Mesh Gradient Orbs */
-.aurora-gradient-bg {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
+.hp-mobile-menu-btn {
+  display: inline-flex;
 }
 
-.aurora-orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(80px);
-  opacity: 0.6;
+.hp-nav-mobile {
+  border-top: 1px solid var(--hp-border);
+  background-color: var(--hp-header-bg);
 }
 
-.blue-orb {
-  width: 600px;
-  height: 600px;
-  top: -100px;
-  left: -150px;
-  background: rgba(96, 165, 250, 0.35);
+.hp-nav-mobile-inner {
+  padding-block: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.pink-orb {
-  width: 500px;
-  height: 500px;
-  top: 150px;
-  right: -100px;
-  background: rgba(244, 114, 182, 0.28);
+.hp-nav-mobile-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hp-ink);
 }
 
-.green-orb {
-  width: 700px;
-  height: 700px;
-  bottom: 10%;
-  left: 20%;
-  background: rgba(52, 211, 153, 0.28);
+.hp-nav-mobile-link:hover {
+  background-color: var(--hp-surface-subtle);
+}
+
+.hp-footer {
+  background-color: #0b162c;
+  color: #cbd5e1;
+  border-top: 1px solid #1e293b;
+}
+
+.hp-footer-inner {
+  padding-block: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.hp-footer-brand strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.hp-footer-brand p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.hp-footer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.hp-footer-meta a:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+@media (min-width: 640px) {
+  .hp-header-cta {
+    display: inline-flex;
+  }
+}
+
+@media (min-width: 768px) {
+  .hp-nav-desktop {
+    display: flex;
+  }
+  .hp-mobile-menu-btn,
+  .hp-nav-mobile {
+    display: none;
+  }
+  .hp-footer-inner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
 }
 </style>

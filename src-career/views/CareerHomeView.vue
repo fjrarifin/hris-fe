@@ -7,55 +7,121 @@ import { companyName, setSeo } from '../utils/seo'
 
 const route = useRoute()
 const router = useRouter()
+
 const vacancies = ref([])
 const filterOptions = ref({ divisions: [], departments: [], units: [], positions: [] })
 const meta = ref({ total: 0, current_page: 1, last_page: 1 })
 const loading = ref(true)
 const error = ref('')
+const mobileFiltersOpen = ref(false)
+const heroSearchText = ref(String(route.query.search || ''))
+
 const filters = reactive({
   search: String(route.query.search || ''),
   department: String(route.query.department || ''),
+  division: String(route.query.division || ''),
+  employment_type: '',
+  workplace_type: '',
   page: Number(route.query.page || 1),
 })
+
 let searchTimer
 
-// Stats calculations from vacancies
+const isJobsPage = computed(() => route.path === '/jobs')
+
 const totalPositions = computed(() => meta.value.total || vacancies.value.length || 0)
 const totalDepartments = computed(() => filterOptions.value.departments?.length || 0)
 const totalLocations = computed(() => {
-  const locs = vacancies.value.map((v) => v.location || 'Bandung')
-  return Math.max(1, [...new Set(locs)].length)
+  const locs = vacancies.value.map((v) => v.location).filter(Boolean)
+  if (!locs.length) return vacancies.value.length ? 1 : 0
+  return [...new Set(locs)].length
 })
 
-const isJobsPage = computed(() => route.path === '/jobs')
+const displayedVacancies = computed(() => {
+  return vacancies.value.filter((v) => {
+    if (filters.employment_type && v.employment_type !== filters.employment_type) return false
+    if (filters.workplace_type && v.workplace_type !== filters.workplace_type) return false
+    return true
+  })
+})
+
+const activeFilterCount = computed(() => {
+  return [
+    filters.search.trim(),
+    filters.department,
+    filters.division,
+    filters.employment_type,
+    filters.workplace_type,
+  ].filter(Boolean).length
+})
+
+function buildQueryParams() {
+  const params = {}
+  if (filters.search.trim()) params.search = filters.search.trim()
+  if (filters.department) params.department = filters.department
+  if (filters.division) params.division = filters.division
+  if (filters.page > 1) params.page = filters.page
+  return params
+}
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    const { data } = await getVacancies(filters)
-    vacancies.value = data.data
-    meta.value = data.meta
-    filterOptions.value = data.filters
+    const { data } = await getVacancies(buildQueryParams())
+    vacancies.value = data.data || []
+    meta.value = data.meta || { total: 0, current_page: 1, last_page: 1 }
+    filterOptions.value = data.filters || { divisions: [], departments: [], units: [], positions: [] }
   } catch {
-    error.value = 'Lowongan belum dapat dimuat. Silakan coba kembali.'
+    error.value = 'Daftar lowongan belum dapat dimuat. Silakan coba muat ulang beberapa saat lagi.'
   } finally {
     loading.value = false
   }
 }
 
-function updateFilters() {
+function updateServerFilters(immediate = false) {
   clearTimeout(searchTimer)
   filters.page = 1
-  searchTimer = setTimeout(() => {
-    router.replace({ query: { ...filters, page: undefined } })
+  heroSearchText.value = filters.search
+  const exec = () => {
+    router.replace({ query: buildQueryParams() })
     load()
-  }, 350)
+  }
+  if (immediate) {
+    exec()
+  } else {
+    searchTimer = setTimeout(exec, 320)
+  }
+}
+
+function handleHeroSearch() {
+  filters.search = heroSearchText.value.trim()
+  updateServerFilters(true)
+  document.querySelector('#vacancies')?.scrollIntoView({ behavior: 'smooth' })
+}
+
+function selectDepartment(dept, shouldScroll = false) {
+  filters.department = filters.department === dept ? '' : dept
+  updateServerFilters(true)
+  if (shouldScroll) {
+    document.querySelector('#vacancies')?.scrollIntoView({ behavior: 'smooth' })
+  }
+}
+
+function resetFilters() {
+  filters.search = ''
+  filters.department = ''
+  filters.division = ''
+  filters.employment_type = ''
+  filters.workplace_type = ''
+  filters.page = 1
+  heroSearchText.value = ''
+  updateServerFilters(true)
 }
 
 function changePage(page) {
   filters.page = page
-  router.replace({ query: { ...filters } })
+  router.replace({ query: buildQueryParams() })
   load()
   document.querySelector('#vacancies')?.scrollIntoView({ behavior: 'smooth' })
 }
@@ -65,7 +131,7 @@ watch(
   () => {
     setSeo({
       title: isJobsPage.value ? 'Lowongan Kerja' : 'Bangun Karier Bersama Kami',
-      description: `Temukan kesempatan kerja terbaru dan tumbuh bersama ${companyName}.`,
+      description: `Temukan kesempatan kerja terbaru dan berkarya bersama ${companyName}.`,
       path: route.path,
     })
   },
@@ -74,7 +140,7 @@ watch(
 onMounted(() => {
   setSeo({
     title: isJobsPage.value ? 'Lowongan Kerja' : 'Bangun Karier Bersama Kami',
-    description: `Temukan kesempatan kerja terbaru dan tumbuh bersama ${companyName}.`,
+    description: `Temukan kesempatan kerja terbaru dan berkarya bersama ${companyName}.`,
     path: route.path,
   })
   load()
@@ -82,609 +148,807 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="career-home-wrapper">
-    <div class="career-content-layer">
-      <!-- HERO SECTION -->
-      <section class="career-hero-section">
-        <div class="hero-inner">
-          <h1 class="hero-heading-text">
-            Temukan tempat untuk tumbuh & berdampak
-          </h1>
+  <div class="hp-home-page">
+    <!-- ARCHITECTURAL NAVY HERO -->
+    <section class="hp-navy-band">
+      <div class="hp-container hp-hero-inner">
+        <div class="hp-hero-grid">
+          <!-- Left Focal Content -->
+          <div class="hp-hero-copy">
+            <p class="hp-hero-kicker">Portal Rekrutmen Resmi {{ companyName }} (CV. 3 Detik)</p>
+            <h1 class="hp-hero-title">
+              Berkarya di balik pengalaman bermain keluarga terbaik di Bandung.
+            </h1>
+            <p class="hp-hero-subtitle">
+              Seluruh lowongan di halaman ini terhubung langsung dengan sistem HRIS internal
+              {{ companyName }}. Pilih posisi sesuai keahlian Anda dan kirim lamaran tanpa
+              perantara.
+            </p>
 
-          <p class="hero-description-text">
-            Kami mencari pribadi penuh rasa ingin tahu yang siap berkolaborasi, belajar, dan
-            menciptakan karya terbaik bersama.
+            <form class="hp-hero-search" @submit.prevent="handleHeroSearch">
+              <label for="hero-search-input" class="sr-only">Cari posisi atau departemen</label>
+              <input
+                id="hero-search-input"
+                v-model="heroSearchText"
+                type="search"
+                placeholder="Cari posisi, mis. IT Support, Sales, Gardener..."
+                class="hp-hero-input"
+              />
+              <button type="submit" class="hp-hero-submit">Cari Lowongan</button>
+            </form>
+          </div>
+
+          <!-- Right Dynamic Summary Panel -->
+          <div class="hp-summary-panel">
+            <div class="hp-summary-head">
+              <div>
+                <div class="hp-summary-title">Ringkasan Rekrutmen Aktif</div>
+                <div class="hp-summary-sub">Data tersinkron langsung dengan HRIS</div>
+              </div>
+              <span class="hp-summary-loc">Bandung</span>
+            </div>
+
+            <dl class="hp-summary-metrics">
+              <div class="hp-metric-box">
+                <dt>Posisi</dt>
+                <dd>{{ loading ? '...' : totalPositions }}</dd>
+              </div>
+              <div class="hp-metric-box">
+                <dt>Departemen</dt>
+                <dd>{{ loading ? '...' : totalDepartments }}</dd>
+              </div>
+              <div class="hp-metric-box">
+                <dt>Penempatan</dt>
+                <dd>{{ loading ? '...' : totalLocations }}</dd>
+              </div>
+            </dl>
+
+            <div v-if="filterOptions.departments?.length" class="hp-quick-depts">
+              <div class="hp-quick-label">Filter cepat per departemen:</div>
+              <div class="hp-quick-list">
+                <button
+                  v-for="dept in filterOptions.departments.slice(0, 6)"
+                  :key="dept"
+                  type="button"
+                  class="hp-quick-btn"
+                  :class="{ 'is-active': filters.department === dept }"
+                  @click="selectDepartment(dept, true)"
+                >
+                  {{ dept }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN WORKSPACE: FILTER RAIL + STRUCTURED DIRECTORY -->
+    <section id="vacancies" class="hp-container hp-workspace">
+      <div class="hp-workspace-head">
+        <div>
+          <h2 class="hp-section-title">Lowongan Terbuka</h2>
+          <p class="hp-section-sub">
+            <template v-if="loading">Memuat daftar lowongan aktif...</template>
+            <template v-else-if="error">Gagal memuat daftar lowongan.</template>
+            <template v-else>
+              Menampilkan {{ displayedVacancies.length }} dari {{ totalPositions }} posisi aktif di
+              {{ companyName }}.
+            </template>
           </p>
         </div>
-      </section>
 
-      <!-- VACANCIES SECTION -->
-      <section id="vacancies" class="vacancies-search-section">
-        <!-- Floating Filter Bar -->
-        <div class="filter-bar-container glass-panel-premium">
-          <div class="search-input-wrapper">
-            <span class="search-icon-symbol">⌕</span>
-            <input v-model="filters.search" type="search" placeholder="Cari posisi, keahlian, atau lokasi..."
-              aria-label="Cari lowongan" class="search-text-input" @input="updateFilters" />
+        <div class="hp-workspace-actions">
+          <button
+            type="button"
+            class="hp-btn-secondary hp-btn-sm hp-mobile-filter-btn"
+            :aria-expanded="String(mobileFiltersOpen)"
+            aria-controls="career-filter-rail"
+            @click="mobileFiltersOpen = !mobileFiltersOpen"
+          >
+            <span>Filter Lowongan</span>
+            <span v-if="activeFilterCount > 0" class="hp-filter-count">{{ activeFilterCount }}</span>
+          </button>
+
+          <button
+            v-if="activeFilterCount > 0"
+            type="button"
+            class="hp-btn-secondary hp-btn-sm"
+            @click="resetFilters"
+          >
+            Reset Filter
+          </button>
+        </div>
+      </div>
+
+      <div class="hp-directory-layout">
+        <!-- LEFT FILTER RAIL -->
+        <aside
+          id="career-filter-rail"
+          class="hp-surface hp-filter-rail"
+          :class="{ 'is-open': mobileFiltersOpen }"
+          aria-label="Filter daftar lowongan"
+        >
+          <div class="hp-filter-head">
+            <h3>Filter Posisi</h3>
+            <button
+              v-if="activeFilterCount > 0"
+              type="button"
+              class="hp-reset-link"
+              @click="resetFilters"
+            >
+              Reset
+            </button>
           </div>
-          <div class="select-dropdown-wrapper">
-            <select v-model="filters.department" class="department-select-input" @change="updateFilters">
-              <option value="">Semua Departemen</option>
-              <option v-for="item in filterOptions.departments" :key="item" :value="item">
-                {{ item }}
+
+          <div class="hp-filter-group">
+            <label for="sidebar-search">Kata Kunci</label>
+            <input
+              id="sidebar-search"
+              v-model="filters.search"
+              type="search"
+              placeholder="Nama posisi atau keahlian"
+              class="hp-input"
+              @input="updateServerFilters(false)"
+            />
+          </div>
+
+          <fieldset v-if="filterOptions.departments?.length" class="hp-filter-group hp-fieldset">
+            <legend>Departemen</legend>
+            <div class="hp-dept-list">
+              <button
+                type="button"
+                class="hp-dept-btn"
+                :class="{ 'is-active': !filters.department }"
+                @click="
+                  filters.department = '';
+                  updateServerFilters(true)
+                "
+              >
+                <span>Semua Departemen</span>
+              </button>
+              <button
+                v-for="dept in filterOptions.departments"
+                :key="dept"
+                type="button"
+                class="hp-dept-btn"
+                :class="{ 'is-active': filters.department === dept }"
+                @click="selectDepartment(dept, false)"
+              >
+                <span>{{ dept }}</span>
+              </button>
+            </div>
+          </fieldset>
+
+          <div v-if="filterOptions.divisions?.length" class="hp-filter-group">
+            <label for="filter-division">Divisi</label>
+            <select
+              id="filter-division"
+              v-model="filters.division"
+              class="hp-input"
+              @change="updateServerFilters(true)"
+            >
+              <option value="">Semua Divisi</option>
+              <option v-for="div in filterOptions.divisions" :key="div" :value="div">
+                {{ div }}
               </option>
             </select>
           </div>
-        </div>
 
-        <!-- Job Grid -->
-        <div v-if="loading" class="jobs-list-grid">
-          <div v-for="n in 6" :key="n" class="skeleton-card glass-panel-premium">
-            <div class="skeleton-header">
-              <div class="skeleton-circle"></div>
-              <div class="skeleton-line short"></div>
+          <div class="hp-filter-group">
+            <label for="filter-employment">Tipe Kerja</label>
+            <select id="filter-employment" v-model="filters.employment_type" class="hp-input">
+              <option value="">Semua Tipe Kerja</option>
+              <option value="full_time">Penuh Waktu</option>
+              <option value="contract">Kontrak</option>
+              <option value="part_time">Paruh Waktu</option>
+              <option value="internship">Magang</option>
+            </select>
+          </div>
+
+          <div class="hp-filter-group">
+            <label for="filter-workplace">Mode Kerja</label>
+            <select id="filter-workplace" v-model="filters.workplace_type" class="hp-input">
+              <option value="">Semua Mode Kerja</option>
+              <option value="onsite">On-site</option>
+              <option value="hybrid">Hybrid</option>
+              <option value="remote">Remote</option>
+            </select>
+          </div>
+        </aside>
+
+        <!-- RIGHT STRUCTURED DIRECTORY -->
+        <div class="hp-directory-main">
+          <div class="hp-surface hp-directory-card">
+            <!-- Loading State -->
+            <template v-if="loading">
+              <div v-for="n in 4" :key="n" class="hp-skeleton-row">
+                <div class="hp-skeleton-top">
+                  <div class="hp-skeleton-bar" style="height: 20px; width: 42%"></div>
+                  <div class="hp-skeleton-bar" style="height: 16px; width: 20%"></div>
+                </div>
+                <div class="hp-skeleton-bar" style="height: 14px; width: 82%"></div>
+                <div class="hp-skeleton-chips">
+                  <div class="hp-skeleton-bar" style="height: 22px; width: 76px"></div>
+                  <div class="hp-skeleton-bar" style="height: 22px; width: 76px"></div>
+                  <div class="hp-skeleton-bar" style="height: 22px; width: 68px"></div>
+                </div>
+              </div>
+            </template>
+
+            <!-- Error State -->
+            <div v-else-if="error" class="hp-state-box">
+              <div class="hp-state-icon is-danger" aria-hidden="true">!</div>
+              <h3>Daftar lowongan belum dapat dimuat</h3>
+              <p>{{ error }}</p>
+              <button type="button" class="hp-btn-primary hp-btn-sm" @click="load">
+                Muat Ulang Lowongan
+              </button>
             </div>
-            <div class="skeleton-line long"></div>
-            <div class="skeleton-line medium"></div>
-            <div class="skeleton-footer">
-              <div class="skeleton-line short"></div>
+
+            <!-- Empty State -->
+            <div v-else-if="!displayedVacancies.length" class="hp-state-box">
+              <div class="hp-state-icon is-neutral" aria-hidden="true">0</div>
+              <h3>Belum ada posisi yang sesuai</h3>
+              <p>
+                Coba ubah kata kunci pencarian atau pilih departemen lain untuk melihat lowongan
+                yang sedang terbuka.
+              </p>
+              <button
+                v-if="activeFilterCount > 0"
+                type="button"
+                class="hp-btn-secondary hp-btn-sm"
+                @click="resetFilters"
+              >
+                Tampilkan Semua Lowongan
+              </button>
             </div>
+
+            <!-- Ready State -->
+            <template v-else>
+              <div class="hp-directory-colhead" aria-hidden="true">
+                <div>Posisi dan Ringkasan</div>
+                <div>Departemen &amp; Penempatan</div>
+                <div class="is-right">Status &amp; Aksi</div>
+              </div>
+              <VacancyCard
+                v-for="vacancy in displayedVacancies"
+                :key="vacancy.slug"
+                :vacancy="vacancy"
+              />
+            </template>
+          </div>
+
+          <!-- Pagination -->
+          <nav
+            v-if="!loading && !error && meta.last_page > 1"
+            class="hp-pagination"
+            aria-label="Navigasi halaman lowongan"
+          >
+            <button
+              type="button"
+              class="hp-btn-secondary hp-btn-sm"
+              :disabled="meta.current_page <= 1"
+              @click="changePage(meta.current_page - 1)"
+            >
+              Sebelumnya
+            </button>
+            <span class="hp-pagination-info">
+              Halaman {{ meta.current_page }} dari {{ meta.last_page }}
+            </span>
+            <button
+              type="button"
+              class="hp-btn-secondary hp-btn-sm"
+              :disabled="meta.current_page >= meta.last_page"
+              @click="changePage(meta.current_page + 1)"
+            >
+              Berikutnya
+            </button>
+          </nav>
+
+          <!-- Company Profile Strip (replaces dashed filler job card) -->
+          <div class="hp-surface-subtle hp-info-strip">
+            <div class="hp-info-strip-copy">
+              <h3>Ingin mengenal {{ companyName }} lebih dekat sebelum melamar?</h3>
+              <p>
+                Lihat profil perusahaan, informasi lokasi di Bandung, dan kanal resmi melalui situs
+                utama kami.
+              </p>
+            </div>
+            <a
+              href="https://www.hompimplay.id/about-us"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="hp-btn-secondary hp-btn-sm"
+            >
+              Kunjungi Profil Perusahaan
+            </a>
           </div>
         </div>
-
-        <div v-else-if="error" class="error-state-card glass-panel-premium">
-          <h3>Terjadi kendala</h3>
-          <p>{{ error }}</p>
-          <button class="button-action-solid" @click="load">Coba lagi</button>
-        </div>
-
-        <div v-else-if="!vacancies.length" class="empty-state-card glass-panel-premium">
-          <h3>Belum ada posisi yang sesuai</h3>
-          <p>Coba kata kunci lain atau kunjungi kembali halaman ini nanti.</p>
-        </div>
-
-        <div v-else class="jobs-list-grid">
-          <VacancyCard v-for="vacancy in vacancies" :key="vacancy.slug" :vacancy="vacancy" />
-
-          <!-- Optional CTA Card to fill the grid if not divisible by 3 -->
-          <article v-if="vacancies.length % 3 !== 0" class="career-job-card glass-panel-premium cta-card">
-
-            <h3 class="job-title-text">Kirim CV Umum</h3>
-
-            <p class="job-desc-text">
-              Tidak melihat posisi yang cocok? Hubungi kami atau kirimkan lamaran umum Anda untuk
-              kesempatan di masa depan.
-            </p>
-
-            <div class="job-tags-row">
-              <span class="pills-tag">Semua Lokasi</span>
-              <span class="pills-tag">Fleksibel</span>
-            </div>
-
-            <div class="card-footer-row">
-              <span class="posted-time-text">Selalu terbuka</span>
-              <a href="https://www.hompimplay.id/about-us" target="_blank" class="action-link-text">
-                Hubungi kami <span class="arrow-symbol">→</span>
-              </a>
-            </div>
-          </article>
-        </div>
-
-        <!-- Pagination -->
-        <nav v-if="meta.last_page > 1" class="pagination-container" aria-label="Pagination lowongan">
-          <button class="pagination-button" :disabled="meta.current_page <= 1"
-            @click="changePage(meta.current_page - 1)">
-            ← Sebelumnya
-          </button>
-          <span class="pagination-indicator-text">
-            Halaman {{ meta.current_page }} dari {{ meta.last_page }}
-          </span>
-          <button class="pagination-button" :disabled="meta.current_page >= meta.last_page"
-            @click="changePage(meta.current_page + 1)">
-            Berikutnya →
-          </button>
-        </nav>
-      </section>
-    </div>
+      </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
-.career-home-wrapper {
-  position: relative;
-  min-height: 100vh;
-  width: 100%;
-  font-family: 'Inter', sans-serif;
-  color: #0f172a;
-  background: transparent;
-  padding-bottom: 80px;
+.hp-hero-inner {
+  padding-block: 44px 52px;
 }
 
-.career-content-layer {
-  position: relative;
-  z-index: 1;
-  width: min(1200px, calc(100% - 32px));
-  margin: 0 auto;
+.hp-hero-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 32px;
+  align-items: center;
 }
 
-/* Hero Section */
-.career-hero-section {
-  padding-top: 100px;
-  padding-bottom: 10px;
-  text-align: center;
-}
-
-.hero-inner {
-  max-width: 800px;
-  margin: 0 auto;
-}
-
-.eyebrow-pill-container {
-  margin-bottom: 24px;
-}
-
-.eyebrow-pill {
-  display: inline-block;
-  padding: 6px 16px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #4f46e5;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(79, 70, 229, 0.15);
-  border-radius: 9999px;
-  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.05);
-}
-
-.hero-heading-text {
-  font-size: clamp(32px, 5vw, 56px);
-  font-weight: 800;
-  line-height: 1.15;
-  color: #0f172a;
-  letter-spacing: -0.02em;
-  margin: 0 0 20px;
-}
-
-.gradient-text {
-  background: linear-gradient(135deg, #2563eb, #db2777);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.hero-description-text {
-  font-size: 16px;
-  line-height: 1.6;
-  color: #475569;
-  max-width: 600px;
-  margin: 0 auto 48px;
-}
-
-/* Stat Cards */
-.hero-stats-row {
-  display: flex;
-  justify-content: center;
-  gap: 20px;
-}
-
-.stat-card-glass {
+.hp-hero-copy {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 120px;
-  padding: 16px;
-  background: rgba(255, 255, 255, 0.6);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 18px;
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06);
+  gap: 18px;
 }
 
-.stat-value-text {
-  font-size: 28px;
+.hp-hero-kicker {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #93c5fd;
+}
+
+.hp-hero-title {
+  margin: 0;
+  font-size: clamp(28px, 4.2vw, 42px);
   font-weight: 800;
-  color: #0f172a;
-  line-height: 1.2;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: #ffffff;
 }
 
-.stat-label-text {
-  font-size: 9.5px;
-  font-weight: 700;
-  color: #64748b;
-  letter-spacing: 0.08em;
+.hp-hero-subtitle {
+  margin: 0;
+  max-width: 580px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #dbeafe;
+}
+
+.hp-hero-search {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 600px;
   margin-top: 4px;
 }
 
-/* Vacancies Section */
-.vacancies-search-section {
-  padding-top: 20px;
-  margin-top: 20px;
-}
-
-/* Floating Filter Bar */
-.filter-bar-container {
-  display: flex;
-  gap: 16px;
-  width: 100%;
-  max-width: 800px;
-  margin: 0 auto 48px;
-  padding: 12px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.05);
-}
-
-.search-input-wrapper {
-  position: relative;
+.hp-hero-input {
   flex: 1;
-}
-
-.search-icon-symbol {
-  position: absolute;
-  left: 16px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #64748b;
-  font-size: 18px;
-}
-
-.search-text-input {
-  width: 100%;
-  padding: 12px 16px 12px 42px;
-  font-size: 14px;
-  border: none;
-  background: transparent;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
   color: #0f172a;
-  outline: none;
-}
-
-.search-text-input::placeholder {
-  color: #94a3b8;
-}
-
-.select-dropdown-wrapper {
-  position: relative;
-  display: flex;
-  align-items: center;
-  border-left: 1px solid rgba(15, 23, 42, 0.08);
-  padding-left: 16px;
-}
-
-.department-select-input {
-  appearance: none;
-  -webkit-appearance: none;
-  border: none;
-  background: transparent;
-  padding: 8px 32px 8px 8px;
   font-size: 14px;
-  font-weight: 500;
-  color: #0f172a;
-  outline: none;
-  cursor: pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23475569' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19.5 8.25l-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 8px center;
-  background-size: 14px;
 }
 
-/* Job Cards Grid */
-.jobs-list-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-  gap: 24px;
-}
-
-/* Skeleton loader */
-.skeleton-card {
-  height: 280px;
-  padding: 24px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.5);
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.skeleton-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.skeleton-circle {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.06);
-}
-
-.skeleton-line {
-  height: 12px;
-  border-radius: 4px;
-  background: rgba(15, 23, 42, 0.06);
-}
-
-.skeleton-line.short {
-  width: 30%;
-}
-
-.skeleton-line.medium {
-  width: 60%;
-}
-
-.skeleton-line.long {
-  width: 85%;
-}
-
-.skeleton-footer {
-  margin-top: auto;
-  display: flex;
-  justify-content: space-between;
-}
-
-/* Error/Empty state card */
-.error-state-card,
-.empty-state-card {
-  text-align: center;
-  padding: 60px 40px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.6);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  backdrop-filter: blur(14px);
-}
-
-.error-state-card h3,
-.empty-state-card h3 {
-  font-size: 18px;
-  font-weight: 800;
-  margin-bottom: 8px;
-}
-
-.error-state-card p,
-.empty-state-card p {
+.hp-hero-input::placeholder {
   color: #64748b;
-  margin-bottom: 24px;
 }
 
-.button-action-solid {
-  padding: 10px 24px;
+.hp-hero-input:focus {
+  outline: none;
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.35);
+}
+
+.hp-hero-submit {
+  min-height: 46px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 10px;
+  background-color: #2563eb;
+  color: #ffffff;
   font-size: 14px;
-  font-weight: 700;
-  background: #2563eb;
-  color: white;
-  border: none;
-  border-radius: 12px;
-  cursor: pointer;
-  transition: transform 0.15s ease;
-}
-
-.button-action-solid:hover {
-  transform: translateY(-1px);
-}
-
-/* Pagination */
-.pagination-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 16px;
-  margin-top: 48px;
-}
-
-.pagination-button {
-  padding: 10px 18px;
-  font-size: 13px;
   font-weight: 600;
-  border-radius: 12px;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(8px);
-  color: #0f172a;
   cursor: pointer;
-  transition: all 0.15s ease;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
 }
 
-.pagination-button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.95);
-  transform: translateY(-1px);
+.hp-hero-submit:hover {
+  background-color: #1d4ed8;
 }
 
-.pagination-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.pagination-indicator-text {
-  font-size: 13px;
-  color: #64748b;
-}
-
-.career-job-card {
+/* Right Summary Panel */
+.hp-summary-panel {
+  border-radius: 14px;
+  background-color: rgba(11, 22, 44, 0.72);
+  border: 1px solid rgba(147, 197, 253, 0.25);
+  padding: 22px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  height: 100%;
-  min-height: 290px;
-  padding: 24px;
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 18px;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04);
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  gap: 18px;
 }
 
-.career-job-card:hover {
-  transform: translateY(-4px);
-  background: rgba(255, 255, 255, 0.85);
-  border-color: rgba(37, 99, 235, 0.15);
-  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.08);
-}
-
-.card-header-row {
+.hp-summary-head {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
-  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(147, 197, 253, 0.2);
 }
 
-.icon-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  font-size: 18px;
+.hp-summary-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #93c5fd;
 }
 
-.category-badge {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+.hp-summary-sub {
+  margin-top: 2px;
+  font-size: 13px;
+  color: #dbeafe;
+}
+
+.hp-summary-loc {
   padding: 4px 10px;
   border-radius: 6px;
-  text-transform: uppercase;
+  background-color: rgba(29, 78, 216, 0.45);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  color: #dbeafe;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.cta-theme.icon-box {
-  background: #ecfdf5;
+.hp-summary-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
 }
 
-.cta-theme.category-badge {
-  background: rgba(16, 185, 129, 0.08);
-  color: #059669;
+.hp-metric-box {
+  border-radius: 10px;
+  background-color: rgba(21, 41, 78, 0.78);
+  border: 1px solid rgba(147, 197, 253, 0.2);
+  padding: 12px;
 }
 
-.job-title-text {
-  font-size: 17px;
+.hp-metric-box dt {
+  font-size: 12px;
+  font-weight: 500;
+  color: #bfdbfe;
+}
+
+.hp-metric-box dd {
+  margin: 4px 0 0;
+  font-size: 24px;
   font-weight: 800;
-  color: #0f172a;
-  margin: 18px 0 8px;
-  letter-spacing: -0.01em;
-  line-height: 1.35;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
 }
 
-.job-title-text a {
-  color: inherit;
-  text-decoration: none;
+.hp-quick-depts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.job-desc-text {
-  font-size: 13px;
-  line-height: 1.6;
-  color: #475569;
-  margin-bottom: 18px;
-  flex-grow: 1;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.hp-quick-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #bfdbfe;
 }
 
-.job-tags-row {
+.hp-quick-list {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  min-height: 32px;
-  align-items: center;
-  margin-bottom: 18px;
 }
 
-.pills-tag {
-  background: rgba(15, 23, 42, 0.04);
-  color: #475569;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 4px 10px;
+.hp-quick-btn {
+  min-height: 44px;
+  padding: 6px 12px;
   border-radius: 8px;
-}
-
-.card-footer-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-top: 1px dashed rgba(15, 23, 42, 0.08);
-  padding-top: 16px;
-}
-
-.posted-time-text {
-  font-size: 11px;
-  color: #94a3b8;
-  font-weight: 500;
-}
-
-.action-link-text {
+  border: 1px solid rgba(147, 197, 253, 0.28);
+  background-color: rgba(21, 41, 78, 0.78);
+  color: #e2e8f0;
   font-size: 12.5px;
-  color: #2563eb;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.hp-quick-btn:hover {
+  background-color: #1e3a8a;
+}
+
+.hp-quick-btn.is-active {
+  background-color: #2563eb;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+/* Workspace */
+.hp-workspace {
+  padding-block: 36px 56px;
+}
+
+.hp-workspace-head {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.hp-section-title {
+  margin: 0;
+  font-size: 22px;
   font-weight: 700;
-  text-decoration: none;
+  letter-spacing: -0.02em;
+  color: var(--hp-ink);
+}
+
+.hp-section-sub {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--hp-ink-muted);
+}
+
+.hp-workspace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hp-filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background-color: var(--hp-brand);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hp-directory-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+/* Filter Rail */
+.hp-filter-rail {
+  display: none;
+  padding: 20px;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.hp-filter-rail.is-open {
+  display: flex;
+}
+
+.hp-filter-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--hp-border);
+}
+
+.hp-filter-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--hp-ink);
+}
+
+.hp-reset-link {
+  border: 0;
+  background: transparent;
+  padding: 4px 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--hp-brand-link);
+  cursor: pointer;
+}
+
+.hp-reset-link:hover {
+  text-decoration: underline;
+}
+
+.hp-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hp-filter-group label,
+.hp-fieldset legend {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--hp-ink-secondary);
+}
+
+.hp-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.hp-fieldset legend {
+  margin-bottom: 6px;
+}
+
+.hp-dept-list {
+  display: flex;
+  flex-direction: column;
   gap: 4px;
 }
 
-.action-link-text:hover {
-  color: #1d4ed8;
+.hp-dept-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--hp-ink-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-.arrow-symbol {
-  transition: transform 0.15s ease;
+.hp-dept-btn:hover {
+  background-color: var(--hp-surface-subtle);
+  color: var(--hp-ink);
 }
 
-.action-link-text:hover .arrow-symbol {
-  transform: translateX(3px);
+.hp-dept-btn.is-active {
+  background-color: var(--hp-brand-soft);
+  color: var(--hp-brand-link);
+  font-weight: 600;
 }
 
-.cta-card {
-  border: 1px dashed rgba(16, 185, 129, 0.3);
-  background: rgba(240, 253, 250, 0.4);
+/* Directory Right Column */
+.hp-directory-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
-.cta-card:hover {
-  background: rgba(240, 253, 250, 0.7);
-  border-color: rgba(16, 185, 129, 0.5);
+.hp-directory-card {
+  overflow: hidden;
 }
 
-@media (max-width: 768px) {
-  .career-hero-section {
-    padding-top: 60px;
-    padding-bottom: 10px;
-  }
+.hp-directory-colhead {
+  display: none;
+  padding: 12px 20px;
+  background-color: var(--hp-surface-subtle);
+  border-bottom: 1px solid var(--hp-border);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--hp-ink-muted);
+}
 
-  .filter-bar-container {
-    flex-direction: column;
-    gap: 12px;
-    padding: 16px;
-  }
+.hp-directory-colhead .is-right {
+  text-align: right;
+}
 
-  .select-dropdown-wrapper {
-    border-left: none;
-    border-top: 1px solid rgba(15, 23, 42, 0.08);
-    padding-left: 0;
-    padding-top: 12px;
-    width: 100%;
-  }
+.hp-skeleton-row {
+  padding: 20px;
+  border-bottom: 1px solid var(--hp-border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 
-  .department-select-input {
-    width: 100%;
-  }
+.hp-skeleton-row:last-child {
+  border-bottom: 0;
+}
 
-  .jobs-list-grid {
-    grid-template-columns: 1fr;
-  }
+.hp-skeleton-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
 
-  .hero-stats-row {
-    flex-wrap: wrap;
+.hp-skeleton-chips {
+  display: flex;
+  gap: 8px;
+}
+
+.hp-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.hp-pagination-info {
+  font-size: 13px;
+  color: var(--hp-ink-muted);
+}
+
+.hp-info-strip {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hp-info-strip-copy h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--hp-ink);
+}
+
+.hp-info-strip-copy p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--hp-ink-muted);
+}
+
+@media (min-width: 640px) {
+  .hp-hero-search {
+    flex-direction: row;
+  }
+  .hp-workspace-head {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+  .hp-info-strip {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+@media (min-width: 720px) {
+  .hp-directory-colhead {
+    display: grid;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 3.2fr) minmax(140px, 2.8fr);
+    gap: 18px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hp-hero-inner {
+    padding-block: 60px 68px;
+  }
+  .hp-hero-grid {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 40px;
+  }
+  .hp-mobile-filter-btn {
+    display: none;
+  }
+  .hp-directory-layout {
+    grid-template-columns: 268px minmax(0, 1fr);
+    gap: 24px;
+  }
+  .hp-filter-rail {
+    display: flex;
+    position: sticky;
+    top: 84px;
   }
 }
 </style>

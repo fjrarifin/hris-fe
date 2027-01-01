@@ -8,6 +8,7 @@ const route = useRoute()
 const vacancy = ref(null)
 const loading = ref(true)
 const notFound = ref(false)
+const loadError = ref('')
 const submitting = ref(false)
 const success = ref('')
 const formError = ref('')
@@ -16,7 +17,6 @@ const showModal = ref(false)
 const step = ref(1)
 const applicationCard = ref(null)
 const showMobileCta = ref(true)
-const showConfirmModal = ref(false)
 const confirmChecked = ref(false)
 const relatedVacancies = ref([])
 const activeTab = ref('description')
@@ -31,7 +31,7 @@ const parsedDesc = computed(() => {
   const linesArray = raw.split(/\r?\n/)
   const cleanLines = []
 
-  for (let line of linesArray) {
+  for (const line of linesArray) {
     const trimLine = line.trim()
     const lower = trimLine.toLowerCase()
     if (
@@ -103,23 +103,17 @@ const parsedDesc = computed(() => {
 
     commonTech.forEach((tech) => {
       const regex = new RegExp(`\\b${tech}\\b`, 'i')
-      if (regex.test(raw)) {
-        techStack.push(tech)
-      }
+      if (regex.test(raw)) techStack.push(tech)
     })
 
     commonValue.forEach((val) => {
       const regex = new RegExp(`\\b${val}\\b`, 'i')
-      if (regex.test(raw)) {
-        valueAdded.push(val)
-      }
+      if (regex.test(raw)) valueAdded.push(val)
     })
   }
 
-  const mainParagraph = cleanLines.join('\n')
-
   return {
-    mainParagraph,
+    mainParagraph: cleanLines.join('\n').trim(),
     highlightSentence,
     techStack,
     valueAdded,
@@ -173,33 +167,44 @@ const updateSalary = (field, value) => {
     .slice(0, 10)
 }
 
+const isNew = (value) => {
+  if (!value) return false
+  const diffDays = Math.floor(Math.max(0, Date.now() - new Date(value)) / (1000 * 60 * 60 * 24))
+  return diffDays <= 3
+}
+
+const postedAgo = (value) => {
+  if (!value) return 'Diposting baru-baru ini'
+  const diffDays = Math.floor(Math.max(0, Date.now() - new Date(value)) / (1000 * 60 * 60 * 24))
+  if (diffDays === 0) return 'Diposting hari ini'
+  if (diffDays === 1) return 'Diposting kemarin'
+  return `Diposting ${diffDays} hari lalu`
+}
+
+const formattedSalaryRange = computed(() => {
+  const job = vacancy.value
+  if (!job || job.hide_salary || (!job.salary_min && !job.salary_max)) return ''
+  const min = job.salary_min ? `Rp ${Number(job.salary_min).toLocaleString('id-ID')}` : ''
+  const max = job.salary_max ? `Rp ${Number(job.salary_max).toLocaleString('id-ID')}` : ''
+  if (min && max && min !== max) return `${min} s.d. ${max}`
+  return min || max
+})
+
 const onFile = (event) => {
-  form.resume = event.target.files?.[0] || null
-}
-
-const deptIcon = (dept) => {
-  const d = String(dept || '').toLowerCase()
-  if (d.includes('sale') || d.includes('market')) return '🎯'
-  if (d.includes('it') || d.includes('tech') || d.includes('engine')) return '💻'
-  if (d.includes('general') || d.includes('operation') || d.includes('affair')) return '💼'
-  if (d.includes('activity') || d.includes('play')) return '🧩'
-  return '✨'
-}
-
-const deptColorClass = (dept) => {
-  const d = String(dept || '').toLowerCase()
-  if (d.includes('sale') || d.includes('market')) return 'sales-theme'
-  if (d.includes('it') || d.includes('tech') || d.includes('engine')) return 'it-theme'
-  if (d.includes('general') || d.includes('operation') || d.includes('affair'))
-    return 'general-theme'
-  if (d.includes('activity') || d.includes('play')) return 'activity-theme'
-  return 'default-theme'
+  const file = event.target.files?.[0] || null
+  form.resume = file
+  if (errors.value.resume) {
+    const next = { ...errors.value }
+    delete next.resume
+    errors.value = next
+  }
 }
 
 function openApplication() {
   success.value = ''
   formError.value = ''
   errors.value = {}
+  confirmChecked.value = false
   step.value = 1
   showModal.value = true
   document.body.style.overflow = 'hidden'
@@ -214,50 +219,75 @@ function closeApplication() {
 function validateStep(activeStep) {
   const nextErrors = {}
   if (activeStep === 1) {
-    if (form.name.trim().length < 2) nextErrors.name = ['Nama lengkap wajib diisi.']
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
+    if (form.name.trim().length < 2) nextErrors.name = ['Nama lengkap wajib diisi minimal 2 karakter.']
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
       nextErrors.email = ['Alamat email tidak valid.']
-    if (!/^(?:0?8|628)[0-9]{8,12}$/.test(form.phone.replace(/\D/g, '')))
-      nextErrors.phone = ['Nomor WhatsApp Indonesia tidak valid.']
+    }
+    if (!/^(?:0?8|628)[0-9]{8,12}$/.test(form.phone.replace(/\D/g, ''))) {
+      nextErrors.phone = ['Nomor WhatsApp Indonesia tidak valid (mis. 0812...).']
+    }
     if (!form.marital_status) nextErrors.marital_status = ['Status pernikahan wajib dipilih.']
   } else if (activeStep === 2) {
     if (!form.education_level) nextErrors.education_level = ['Pendidikan terakhir wajib dipilih.']
-    if (!form.education_major.trim())
+    if (!form.education_major.trim()) {
       nextErrors.education_major = ['Jurusan pendidikan wajib diisi.']
-    if (!form.previous_salary) nextErrors.previous_salary = ['Gaji saat ini wajib diisi.']
+    }
+    if (!form.previous_salary) nextErrors.previous_salary = ['Gaji saat ini wajib diisi (isi 0 jika belum bekerja).']
     if (!form.expected_salary) nextErrors.expected_salary = ['Gaji yang diharapkan wajib diisi.']
     if (!form.referred_from) nextErrors.referred_from = ['Sumber informasi wajib dipilih.']
-    if (!form.resume) nextErrors.resume = ['CV wajib dipilih.']
-    else if (form.resume.type !== 'application/pdf') nextErrors.resume = ['CV harus berupa PDF.']
-    else if (form.resume.size > 5 * 1024 * 1024) nextErrors.resume = ['Ukuran CV maksimal 5 MB.']
+    if (!form.resume) nextErrors.resume = ['Berkas CV wajib dipilih.']
+    else if (
+      form.resume.type !== 'application/pdf' &&
+      !form.resume.name.toLowerCase().endsWith('.pdf')
+    ) {
+      nextErrors.resume = ['CV harus berupa file PDF.']
+    } else if (form.resume.size > 5 * 1024 * 1024) {
+      nextErrors.resume = ['Ukuran CV maksimal 5 MB.']
+    }
   } else if (activeStep === 3) {
-    if (!form.years_of_experience) nextErrors.years_of_experience = ['Pengalaman di posisi ini wajib dipilih.']
-    if (!form.willing_to_work_in_bandung) nextErrors.willing_to_work_in_bandung = ['Kesediaan bekerja di Bandung wajib dipilih.']
+    if (!form.years_of_experience) {
+      nextErrors.years_of_experience = ['Pengalaman di posisi ini wajib dipilih.']
+    }
+    if (!form.willing_to_work_in_bandung) {
+      nextErrors.willing_to_work_in_bandung = ['Kesediaan bekerja di Bandung wajib dipilih.']
+    }
     if (Array.isArray(vacancy.value?.custom_questions)) {
       vacancy.value.custom_questions.forEach((q) => {
         const qKey = q.id || q.question
-        if (q.required && (!form.custom_answers || !form.custom_answers[qKey] || !String(form.custom_answers[qKey]).trim())) {
+        if (
+          q.required &&
+          (!form.custom_answers ||
+            !form.custom_answers[qKey] ||
+            !String(form.custom_answers[qKey]).trim())
+        ) {
           nextErrors['custom_' + qKey] = [`Pertanyaan "${q.question}" wajib diisi.`]
         }
       })
     }
   }
+
   errors.value = nextErrors
   formError.value = Object.keys(nextErrors).length
-    ? 'Mohon lengkapi field yang ditandai sebelum melanjutkan.'
+    ? 'Mohon lengkapi bagian yang ditandai sebelum melanjutkan.'
     : ''
   return !Object.keys(nextErrors).length
 }
 
 function nextStep() {
   if (!validateStep(step.value)) return
-  step.value++
+  step.value = Math.min(4, step.value + 1)
   formError.value = ''
-  document.querySelector('.application-modal-card')?.scrollTo({ top: 0, behavior: 'smooth' })
+  document.querySelector('.hp-modal-body')?.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 function previousStep() {
   step.value = Math.max(1, step.value - 1)
+  formError.value = ''
+  errors.value = {}
+}
+
+function jumpToStep(target) {
+  step.value = target
   formError.value = ''
   errors.value = {}
 }
@@ -269,7 +299,9 @@ function updateMobileCta() {
 
 function jobPosting(job) {
   const published = job.published_at ? new Date(job.published_at) : new Date()
-  let validDeadline = job.valid_through || (job.application_deadline ? `${job.application_deadline}T23:59:59+07:00` : null)
+  let validDeadline =
+    job.valid_through ||
+    (job.application_deadline ? `${job.application_deadline}T23:59:59+07:00` : null)
   if (!validDeadline) {
     const fallbackDate = new Date(published.getTime() + 90 * 24 * 60 * 60 * 1000)
     validDeadline = fallbackDate.toISOString()
@@ -279,9 +311,9 @@ function jobPosting(job) {
     '@context': 'https://schema.org',
     '@type': 'JobPosting',
     title: job.title,
-    description: [job.description, job.responsibilities, job.requirements]
-      .filter(Boolean)
-      .join('\n\n') || job.title,
+    description:
+      [job.description, job.responsibilities, job.requirements].filter(Boolean).join('\n\n') ||
+      job.title,
     datePosted: job.published_at || published.toISOString(),
     validThrough: validDeadline,
     employmentType: job.employment_type?.toUpperCase() || 'FULL_TIME',
@@ -294,7 +326,8 @@ function jobPosting(job) {
       '@type': 'Place',
       address: {
         '@type': 'PostalAddress',
-        streetAddress: job.street_address || 'Jl. Soekarno Hatta (Area Outlet / Kantor Hompim Play)',
+        streetAddress:
+          job.street_address || 'Jl. Soekarno Hatta (Area Outlet / Kantor Hompim Play)',
         addressLocality: job.location || 'Bandung',
         addressRegion: job.address_region || 'Jawa Barat',
         postalCode: job.postal_code || '40235',
@@ -323,19 +356,22 @@ function jobPosting(job) {
 async function loadRelated() {
   try {
     const { data } = await getVacancies({ department: vacancy.value.department })
-    let filtered = data.data.filter((v) => v.slug !== vacancy.value.slug)
+    let filtered = (data.data || []).filter((v) => v.slug !== vacancy.value.slug)
     if (!filtered.length) {
       const allRes = await getVacancies()
-      filtered = allRes.data.data.filter((v) => v.slug !== vacancy.value.slug)
+      filtered = (allRes.data.data || []).filter((v) => v.slug !== vacancy.value.slug)
     }
     relatedVacancies.value = filtered.slice(0, 2)
-  } catch (err) {
-    console.error('Failed to load related vacancies:', err)
+  } catch {
+    relatedVacancies.value = []
   }
 }
 
 async function load() {
   loading.value = true
+  notFound.value = false
+  loadError.value = ''
+  activeTab.value = 'description'
   try {
     const { data } = await getVacancy(route.params.slug)
     vacancy.value = data.data
@@ -346,14 +382,19 @@ async function load() {
       jsonLd: jobPosting(data.data),
     })
     await loadRelated()
-  } catch (error) {
-    notFound.value = error.response?.status === 404
-    setSeo({
-      title: 'Lowongan Tidak Tersedia',
-      description: 'Lowongan ini tidak tersedia.',
-      path: route.path,
-      robots: 'noindex,follow',
-    })
+  } catch (err) {
+    vacancy.value = null
+    if (err.response?.status === 404) {
+      notFound.value = true
+      setSeo({
+        title: 'Lowongan Tidak Tersedia',
+        description: 'Lowongan ini tidak tersedia.',
+        path: route.path,
+        robots: 'noindex,follow',
+      })
+    } else {
+      loadError.value = 'Detail lowongan belum dapat dimuat. Silakan coba kembali.'
+    }
   } finally {
     loading.value = false
     await nextTick()
@@ -361,14 +402,17 @@ async function load() {
   }
 }
 
-function apply() {
-  if (submitting.value || !validateStep(1) || !validateStep(2) || !validateStep(3)) return
-  confirmChecked.value = false
-  showConfirmModal.value = true
-}
-
 async function executeApply() {
-  showConfirmModal.value = false
+  if (
+    submitting.value ||
+    !confirmChecked.value ||
+    !validateStep(1) ||
+    !validateStep(2) ||
+    !validateStep(3)
+  ) {
+    return
+  }
+
   submitting.value = true
   formError.value = ''
   errors.value = {}
@@ -390,21 +434,42 @@ async function executeApply() {
   try {
     const { data } = await submitApplication(vacancy.value.slug, payload)
     success.value = data.message
-  } catch (error) {
-    errors.value = error.response?.data?.errors || {}
+  } catch (err) {
+    errors.value = err.response?.data?.errors || {}
     formError.value =
-      error.response?.status === 429
+      err.response?.status === 429
         ? 'Terlalu banyak percobaan. Silakan tunggu sebelum mencoba kembali.'
-        : error.response?.data?.message || 'Lamaran gagal dikirim. Periksa kembali data Anda.'
-    if (Object.keys(errors.value).some((key) => ['name', 'email', 'phone', 'marital_status'].includes(key))) {
+        : err.response?.data?.message || 'Lamaran gagal dikirim. Periksa kembali data Anda.'
+    if (
+      Object.keys(errors.value).some((key) =>
+        ['name', 'email', 'phone', 'marital_status'].includes(key),
+      )
+    ) {
       step.value = 1
-    } else if (Object.keys(errors.value).some((key) => ['education_level', 'education_major', 'previous_salary', 'expected_salary', 'referred_from', 'resume'].includes(key))) {
+    } else if (
+      Object.keys(errors.value).some((key) =>
+        [
+          'education_level',
+          'education_major',
+          'previous_salary',
+          'expected_salary',
+          'referred_from',
+          'resume',
+        ].includes(key),
+      )
+    ) {
       step.value = 2
     } else {
       step.value = 3
     }
   } finally {
     submitting.value = false
+  }
+}
+
+function handleKeydown(event) {
+  if (event.key === 'Escape' && showModal.value) {
+    closeApplication()
   }
 }
 
@@ -419,543 +484,839 @@ onMounted(() => {
   load()
   window.addEventListener('scroll', updateMobileCta, { passive: true })
   window.addEventListener('resize', updateMobileCta)
+  window.addEventListener('keydown', handleKeydown)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', updateMobileCta)
   window.removeEventListener('resize', updateMobileCta)
+  window.removeEventListener('keydown', handleKeydown)
   document.body.style.overflow = ''
 })
 </script>
 
 <template>
-  <div v-if="loading" class="detail-loading section-wrap">
-    <div class="skeleton detail-skeleton"></div>
-  </div>
-  <section v-else-if="notFound || !vacancy" class="state-page section-wrap">
-    <span class="eyebrow">LOWONGAN TIDAK TERSEDIA</span>
-    <h1>Posisi ini sudah ditutup</h1>
-    <p>Silakan lihat kesempatan lain yang masih terbuka.</p>
-    <RouterLink to="/jobs" class="button">Lihat lowongan lain</RouterLink>
+  <!-- LOADING STATE -->
+  <section v-if="loading" class="hp-container hp-detail-state">
+    <div class="hp-surface hp-detail-skeleton">
+      <div class="hp-skeleton-bar" style="height: 22px; width: 180px"></div>
+      <div class="hp-skeleton-bar" style="height: 36px; width: 58%"></div>
+      <div class="hp-skeleton-bar" style="height: 16px; width: 80%"></div>
+      <div class="hp-skeleton-bar" style="height: 16px; width: 70%"></div>
+      <div class="hp-skeleton-bar" style="height: 16px; width: 64%"></div>
+    </div>
   </section>
 
+  <!-- ERROR STATE -->
+  <section v-else-if="loadError" class="hp-container hp-detail-state">
+    <div class="hp-surface hp-state-box">
+      <div class="hp-state-icon is-danger" aria-hidden="true">!</div>
+      <h1>Detail lowongan gagal dimuat</h1>
+      <p>{{ loadError }}</p>
+      <div class="hp-state-actions">
+        <button type="button" class="hp-btn-primary hp-btn-sm" @click="load">Muat Ulang</button>
+        <RouterLink to="/jobs" class="hp-btn-secondary hp-btn-sm">Kembali ke Daftar</RouterLink>
+      </div>
+    </div>
+  </section>
+
+  <!-- 404 / CLOSED VACANCY -->
+  <section v-else-if="notFound || !vacancy" class="hp-container hp-detail-state">
+    <div class="hp-surface hp-state-box">
+      <div class="hp-state-icon is-neutral" aria-hidden="true">404</div>
+      <h1>Posisi ini sudah ditutup atau tidak ditemukan</h1>
+      <p>Lowongan yang Anda cari sudah tidak menerima lamaran. Silakan lihat posisi aktif lainnya.</p>
+      <RouterLink to="/jobs" class="hp-btn-primary hp-btn-sm">Lihat Lowongan Aktif</RouterLink>
+    </div>
+  </section>
+
+  <!-- VACANCY DETAIL -->
   <template v-else>
-    <div class="career-detail-container">
-      <!-- HEADER BANNER AREA -->
-      <section class="vacancy-detail-hero">
-        <div class="section-wrap">
-          <span class="category-eyebrow">{{ vacancy.division || 'KESEMPATAN BERKARIER' }}</span>
-          <h1 class="vacancy-title-header">{{ vacancy.title }}</h1>
-          <div class="chips-row">
-            <span class="glass-pill-badge">{{ vacancy.location || 'Lokasi belum ditentukan' }}</span>
-            <span v-if="vacancy.employment_type" class="glass-pill-badge">{{ labels[vacancy.employment_type] }}</span>
-            <span v-if="vacancy.workplace_type" class="glass-pill-badge">{{ labels[vacancy.workplace_type] }}</span>
+    <div class="hp-detail-page">
+      <!-- COMPACT NAVY HEADER -->
+      <section class="hp-navy-band">
+        <div class="hp-container hp-detail-hero">
+          <nav aria-label="Breadcrumb" class="hp-breadcrumb">
+            <RouterLink to="/jobs">Daftar Lowongan</RouterLink>
+            <span aria-hidden="true">/</span>
+            <span>{{ vacancy.department || vacancy.division || 'Umum' }}</span>
+            <span aria-hidden="true">/</span>
+            <span class="is-current">{{ vacancy.title }}</span>
+          </nav>
+
+          <div class="hp-detail-hero-row">
+            <div class="hp-detail-hero-main">
+              <div class="hp-detail-tags">
+                <span class="hp-detail-dept-chip">
+                  {{ vacancy.department || vacancy.division || 'Umum' }}
+                </span>
+                <span v-if="isNew(vacancy.published_at)" class="hp-detail-new-chip">BARU</span>
+              </div>
+
+              <h1 class="hp-detail-title">{{ vacancy.title }}</h1>
+
+              <div class="hp-detail-facts">
+                <span>
+                  Lokasi: <strong>{{ vacancy.location || 'Bandung' }}</strong>
+                </span>
+                <span aria-hidden="true" class="hp-fact-sep">|</span>
+                <span>
+                  Tipe:
+                  <strong>{{
+                    labels[vacancy.employment_type] || vacancy.employment_type || 'Penuh Waktu'
+                  }}</strong>
+                </span>
+                <template v-if="vacancy.workplace_type">
+                  <span aria-hidden="true" class="hp-fact-sep">|</span>
+                  <span>
+                    Mode:
+                    <strong>{{ labels[vacancy.workplace_type] || vacancy.workplace_type }}</strong>
+                  </span>
+                </template>
+                <span aria-hidden="true" class="hp-fact-sep">|</span>
+                <span>{{ postedAgo(vacancy.published_at) }}</span>
+              </div>
+            </div>
+
+            <div class="hp-detail-hero-cta">
+              <button type="button" class="hp-btn-primary" @click="openApplication">
+                Lamar Posisi Ini
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- TWO-COLUMN LAYOUT -->
-      <section class="detail-layout section-wrap">
-        <!-- LEFT COLUMN: CONTENT WITH TABS -->
-        <article class="job-content-details">
-          <!-- Horizontal Tab Navigation -->
-          <div class="tabs-container">
-            <button class="tab-btn" :class="{ active: activeTab === 'description' }" type="button"
-              @click="activeTab = 'description'">
-              Deskripsi
-            </button>
-            <button v-if="lines(vacancy.responsibilities).length" class="tab-btn"
-              :class="{ active: activeTab === 'responsibilities' }" type="button"
-              @click="activeTab = 'responsibilities'">
-              Tanggung Jawab ({{ lines(vacancy.responsibilities).length }})
-            </button>
-            <button v-if="lines(vacancy.requirements).length" class="tab-btn"
-              :class="{ active: activeTab === 'requirements' }" type="button" @click="activeTab = 'requirements'">
-              Kualifikasi ({{ lines(vacancy.requirements).length }})
-            </button>
-            <button v-if="lines(vacancy.benefits).length" class="tab-btn" :class="{ active: activeTab === 'benefits' }"
-              type="button" @click="activeTab = 'benefits'">
-              Benefit ({{ lines(vacancy.benefits).length }})
-            </button>
-          </div>
+      <!-- TWO-COLUMN READING & ACTION AREA -->
+      <section class="hp-container hp-detail-body">
+        <div class="hp-detail-grid">
+          <!-- Left Reading Surface with Tabs -->
+          <article class="hp-surface hp-detail-article">
+            <div class="hp-tabs-bar">
+              <div class="hp-tabs-list" role="tablist" aria-label="Detail informasi lowongan">
+                <button
+                  type="button"
+                  role="tab"
+                  class="hp-tab-btn"
+                  :aria-selected="String(activeTab === 'description')"
+                  @click="activeTab = 'description'"
+                >
+                  Deskripsi
+                </button>
+                <button
+                  v-if="lines(vacancy.responsibilities).length"
+                  type="button"
+                  role="tab"
+                  class="hp-tab-btn"
+                  :aria-selected="String(activeTab === 'responsibilities')"
+                  @click="activeTab = 'responsibilities'"
+                >
+                  Tanggung Jawab ({{ lines(vacancy.responsibilities).length }})
+                </button>
+                <button
+                  v-if="lines(vacancy.requirements).length"
+                  type="button"
+                  role="tab"
+                  class="hp-tab-btn"
+                  :aria-selected="String(activeTab === 'requirements')"
+                  @click="activeTab = 'requirements'"
+                >
+                  Kualifikasi ({{ lines(vacancy.requirements).length }})
+                </button>
+                <button
+                  v-if="lines(vacancy.benefits).length"
+                  type="button"
+                  role="tab"
+                  class="hp-tab-btn"
+                  :aria-selected="String(activeTab === 'benefits')"
+                  @click="activeTab = 'benefits'"
+                >
+                  Benefit ({{ lines(vacancy.benefits).length }})
+                </button>
+              </div>
+            </div>
 
-          <!-- Tab Content Panels -->
-          <div class="tab-content-panels">
-            <!-- Tab 1: Deskripsi -->
-            <div v-show="activeTab === 'description'" class="tab-panel-item">
-              <h2 class="section-subheading">Tentang posisi ini</h2>
-              <p class="prose-paragraph">
-                {{ parsedDesc.mainParagraph }}
+            <div class="hp-tab-panel">
+              <!-- Tab 1: Deskripsi -->
+              <div v-show="activeTab === 'description'" class="hp-panel-stack">
+                <h2 class="hp-panel-heading">Tentang Posisi Ini</h2>
+                <p class="hp-prose">
+                  {{
+                    parsedDesc.mainParagraph ||
+                    'Informasi lengkap tanggung jawab dan kualifikasi posisi dapat dilihat pada tab terkait.'
+                  }}
+                </p>
+
+                <div v-if="parsedDesc.highlightSentence" class="hp-highlight-box">
+                  <strong>Cocok untuk kandidat yang tertarik:</strong>
+                  <p>{{ parsedDesc.highlightSentence }}</p>
+                </div>
+
+                <div v-if="parsedDesc.techStack.length" class="hp-skill-box">
+                  <div class="hp-skill-label">Fokus Keahlian / Tech Stack</div>
+                  <div class="hp-skill-chips">
+                    <span v-for="tag in parsedDesc.techStack" :key="tag" class="hp-skill-chip">
+                      {{ tag }}
+                    </span>
+                  </div>
+                </div>
+
+                <div v-if="parsedDesc.valueAdded.length" class="hp-skill-box">
+                  <div class="hp-skill-label">Nilai Tambah</div>
+                  <div class="hp-skill-chips">
+                    <span
+                      v-for="tag in parsedDesc.valueAdded"
+                      :key="tag"
+                      class="hp-skill-chip is-muted"
+                    >
+                      {{ tag }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tab 2: Tanggung Jawab -->
+              <div v-show="activeTab === 'responsibilities'" class="hp-panel-stack">
+                <h2 class="hp-panel-heading">Tanggung Jawab Utama</h2>
+                <ul class="hp-check-list">
+                  <li v-for="item in lines(vacancy.responsibilities)" :key="item">
+                    <span class="hp-check-mark" aria-hidden="true">&#10003;</span>
+                    <span>{{ item }}</span>
+                  </li>
+                </ul>
+              </div>
+
+              <!-- Tab 3: Kualifikasi -->
+              <div v-show="activeTab === 'requirements'" class="hp-panel-stack">
+                <h2 class="hp-panel-heading">Kualifikasi yang Dicari</h2>
+                <ul class="hp-check-list">
+                  <li v-for="item in lines(vacancy.requirements)" :key="item">
+                    <span class="hp-check-mark" aria-hidden="true">&#10003;</span>
+                    <span>{{ item }}</span>
+                  </li>
+                </ul>
+              </div>
+
+              <!-- Tab 4: Benefit -->
+              <div v-show="activeTab === 'benefits'" class="hp-panel-stack">
+                <h2 class="hp-panel-heading">Yang Akan Anda Dapatkan</h2>
+                <ul class="hp-check-list">
+                  <li v-for="item in lines(vacancy.benefits)" :key="item">
+                    <span class="hp-check-mark" aria-hidden="true">&#10003;</span>
+                    <span>{{ item }}</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </article>
+
+          <!-- Right Sticky Specification & Action Sidebar -->
+          <aside class="hp-detail-sidebar">
+            <div class="hp-surface hp-side-card">
+              <h2 class="hp-side-title">Ringkasan Posisi</h2>
+              <dl class="hp-spec-list">
+                <div class="hp-spec-row">
+                  <dt>Departemen</dt>
+                  <dd>{{ vacancy.department || vacancy.division || 'Umum' }}</dd>
+                </div>
+                <div class="hp-spec-row">
+                  <dt>Lokasi Kerja</dt>
+                  <dd>{{ vacancy.location || 'Bandung' }}</dd>
+                </div>
+                <div class="hp-spec-row">
+                  <dt>Tipe Kerja</dt>
+                  <dd>
+                    {{
+                      labels[vacancy.employment_type] || vacancy.employment_type || 'Penuh Waktu'
+                    }}
+                  </dd>
+                </div>
+                <div v-if="vacancy.workplace_type" class="hp-spec-row">
+                  <dt>Mode Kerja</dt>
+                  <dd>{{ labels[vacancy.workplace_type] || vacancy.workplace_type }}</dd>
+                </div>
+                <div v-if="formattedSalaryRange" class="hp-spec-row">
+                  <dt>Kisaran Gaji</dt>
+                  <dd>{{ formattedSalaryRange }}</dd>
+                </div>
+                <div v-if="vacancy.application_deadline" class="hp-spec-row">
+                  <dt>Batas Lamaran</dt>
+                  <dd>{{ vacancy.application_deadline }}</dd>
+                </div>
+                <div class="hp-spec-row">
+                  <dt>Status</dt>
+                  <dd>Terbuka untuk Lamaran</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div id="apply" ref="applicationCard" class="hp-surface hp-side-card hp-apply-card">
+              <h2 class="hp-apply-heading">Kirim Lamaran Anda</h2>
+              <p class="hp-apply-note">
+                Siapkan berkas CV dalam format PDF (maksimal 5 MB), informasi pendidikan terakhir,
+                dan nomor WhatsApp aktif sebelum memulai formulir.
               </p>
+              <button
+                type="button"
+                class="hp-btn-primary hp-btn-full"
+                @click="openApplication"
+              >
+                Lamar Posisi Ini
+              </button>
+              <p class="hp-privacy-copy">
+                Data lamaran langsung masuk ke sistem recruitment HRIS dan hanya dapat diakses tim
+                HRD {{ companyName }}.
+              </p>
+            </div>
+          </aside>
+        </div>
 
-              <div v-if="parsedDesc.highlightSentence" class="highlight-box-tertarik">
-                <strong>Cocok untuk kandidat yang tertarik:</strong>
-                <p class="highlight-text">{{ parsedDesc.highlightSentence }}</p>
-              </div>
-
-              <!-- Tech Stack & Nice to Have Tags -->
-              <div v-if="parsedDesc.techStack.length" class="tags-group-section">
-                <h4 class="tags-section-title">Tech Stack</h4>
-                <div class="tags-row-flex">
-                  <span v-for="tag in parsedDesc.techStack" :key="tag" class="tech-tag">
-                    {{ tag }}
-                  </span>
+        <!-- Related Positions -->
+        <div v-if="relatedVacancies.length" class="hp-related-section">
+          <div class="hp-related-head">
+            <h2>Posisi Lainnya</h2>
+            <RouterLink to="/jobs" class="hp-related-all">Lihat Semua Lowongan</RouterLink>
+          </div>
+          <div class="hp-surface hp-related-list">
+            <div v-for="item in relatedVacancies" :key="item.slug" class="hp-related-row">
+              <div class="hp-related-info">
+                <RouterLink :to="`/jobs/${item.slug}`" class="hp-related-title">
+                  {{ item.title }}
+                </RouterLink>
+                <div class="hp-related-meta">
+                  {{ item.department || 'Umum' }} | {{ item.location || 'Bandung' }} |
+                  {{ labels[item.employment_type] || item.employment_type || 'Penuh Waktu' }}
                 </div>
               </div>
-
-              <div v-if="parsedDesc.valueAdded.length" class="tags-group-section">
-                <h4 class="tags-section-title">Nilai Tambah</h4>
-                <div class="tags-row-flex">
-                  <span v-for="tag in parsedDesc.valueAdded" :key="tag" class="value-tag">
-                    {{ tag }}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Tab 2: Tanggung Jawab -->
-            <div v-show="activeTab === 'responsibilities'" class="tab-panel-item">
-              <h2 class="section-subheading">Tanggung jawab</h2>
-              <ul class="checkmark-list">
-                <li v-for="item in lines(vacancy.responsibilities)" :key="item">
-                  <span class="checkmark-symbol">✓</span>
-                  <span class="list-item-text">{{ item }}</span>
-                </li>
-              </ul>
-            </div>
-
-            <!-- Tab 3: Kualifikasi -->
-            <div v-show="activeTab === 'requirements'" class="tab-panel-item">
-              <h2 class="section-subheading">Kualifikasi</h2>
-              <ul class="checkmark-list">
-                <li v-for="item in lines(vacancy.requirements)" :key="item">
-                  <span class="checkmark-symbol">✓</span>
-                  <span class="list-item-text">{{ item }}</span>
-                </li>
-              </ul>
-            </div>
-
-            <!-- Tab 4: Benefit -->
-            <div v-show="activeTab === 'benefits'" class="tab-panel-item">
-              <h2 class="section-subheading">Yang akan kamu dapatkan</h2>
-              <ul class="checkmark-list">
-                <li v-for="item in lines(vacancy.benefits)" :key="item">
-                  <span class="checkmark-symbol">✓</span>
-                  <span class="list-item-text">{{ item }}</span>
-                </li>
-              </ul>
+              <RouterLink :to="`/jobs/${item.slug}`" class="hp-btn-secondary hp-btn-sm">
+                Lihat Detail
+              </RouterLink>
             </div>
           </div>
-        </article>
-
-        <!-- RIGHT COLUMN: SUMMARY & CTA -->
-        <aside class="sidebar-column">
-          <!-- Summary Info Card (New) -->
-          <div class="summary-info-card glass-panel-premium">
-            <div class="info-row">
-              <span class="info-label">Departemen</span>
-              <strong class="info-value">{{ vacancy.department || 'General' }}</strong>
-            </div>
-            <div class="info-row">
-              <span class="info-label">Lokasi</span>
-              <strong class="info-value">{{ vacancy.location || 'Bandung' }}</strong>
-            </div>
-            <div class="info-row">
-              <span class="info-label">Tipe Kerja</span>
-              <strong class="info-value">{{
-                labels[vacancy.employment_type] || vacancy.employment_type || 'Penuh Waktu'
-              }}</strong>
-            </div>
-            <div class="info-row" v-if="vacancy.workplace_type">
-              <span class="info-label">Tempat Kerja</span>
-              <strong class="info-value">{{
-                labels[vacancy.workplace_type] || vacancy.workplace_type
-              }}</strong>
-            </div>
-          </div>
-
-          <!-- CTA Apply Step Card -->
-          <div id="apply" ref="applicationCard" class="application-cta-premium-card">
-            <span class="interest-eyebrow">TERTARIK DENGAN POSISI INI?</span>
-            <h2 class="steps-heading">Yuk, mulai langkahmu</h2>
-            <p class="steps-subtext">
-              Lengkapi profil, tinjau sekali lagi, lalu kirim — cuma butuh beberapa menit.
-            </p>
-
-            <div class="steps-list">
-              <div class="step-item-box">
-                <div class="step-num-circle">1</div>
-                <div class="step-details">
-                  <strong class="step-title">Lengkapi profil</strong>
-                  <span class="step-desc">Data diri, pendidikan, dan ekspektasi gaji</span>
-                </div>
-              </div>
-
-              <div class="step-item-box">
-                <div class="step-num-circle">2</div>
-                <div class="step-details">
-                  <strong class="step-title">Tinjau lamaran</strong>
-                  <span class="step-desc">Cek ulang supaya semua informasi akurat</span>
-                </div>
-              </div>
-
-              <div class="step-item-box">
-                <div class="step-num-circle">3</div>
-                <div class="step-details">
-                  <strong class="step-title">Kirim lamaran</strong>
-                  <span class="step-desc">Tim kami akan segera meninjaunya</span>
-                </div>
-              </div>
-            </div>
-
-            <button class="royal-blue-cta-btn" type="button" @click="openApplication">
-              Lamar Sekarang →
-            </button>
-            <p class="security-privacy-note">CV hanya dapat diakses oleh tim recruitment.</p>
-          </div>
-        </aside>
+        </div>
       </section>
 
-      <!-- MOBILE CTA BAR -->
-      <Transition name="mobile-cta">
-        <div v-if="showMobileCta" class="mobile-apply-bar">
-          <button type="button" class="button" @click="openApplication">
-            Lamar Sekarang <span>→</span>
-          </button>
+      <!-- MOBILE STICKY CTA BAR -->
+      <div v-if="showMobileCta" class="hp-mobile-apply-bar">
+        <div class="hp-mobile-apply-info">
+          <strong>{{ vacancy.title }}</strong>
+          <span>
+            {{ vacancy.location || 'Bandung' }} |
+            {{ labels[vacancy.employment_type] || vacancy.employment_type || 'Penuh Waktu' }}
+          </span>
         </div>
-      </Transition>
+        <button type="button" class="hp-btn-primary hp-btn-sm" @click="openApplication">
+          Lamar
+        </button>
+      </div>
 
-      <!-- APPLICATION POPUP FORM MODAL -->
+      <!-- 4-STEP APPLICATION MODAL -->
       <Teleport to="body">
-        <div v-if="showModal" class="application-modal" role="dialog" aria-modal="true"
-          aria-labelledby="application-modal-title">
-          <button class="modal-backdrop" type="button" aria-label="Tutup formulir" @click="closeApplication"></button>
-          <div class="application-modal-card glass-panel">
-            <header class="modal-header">
-              <div>
-                <span class="eyebrow">LAMAR POSISI</span>
+        <div
+          v-if="showModal"
+          class="hp-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="application-modal-title"
+          @click.self="closeApplication"
+        >
+          <div class="hp-surface hp-modal-card">
+            <header class="hp-modal-header">
+              <div class="hp-modal-heading">
+                <span class="hp-modal-kicker">Formulir Lamaran</span>
                 <h2 id="application-modal-title">{{ vacancy.title }}</h2>
               </div>
-              <button class="modal-close" type="button" aria-label="Tutup" @click="closeApplication">
-                ×
+              <button
+                type="button"
+                class="hp-btn-secondary hp-modal-close"
+                aria-label="Tutup formulir lamaran"
+                @click="closeApplication"
+              >
+                &times;
               </button>
             </header>
-            <div v-if="!success" class="stepper">
-              <div v-for="item in 4" :key="item" :class="{ active: step === item, done: step > item }">
-                <span>{{ step > item ? '✓' : item }}</span>
-                <small>{{
-                  ['Profil & Kontak', 'Pendidikan & Finansial', 'Detail Pekerjaan', 'Review'][item - 1]
-                }}</small>
+
+            <div v-if="!success" class="hp-stepper" aria-label="Tahapan formulir">
+              <div
+                v-for="(label, idx) in ['Profil', 'Pendidikan & CV', 'Pengalaman', 'Review']"
+                :key="label"
+                class="hp-step-item"
+                :class="{ 'is-active': step === idx + 1, 'is-done': step > idx + 1 }"
+              >
+                <span class="hp-step-num">{{ step > idx + 1 ? '✓' : idx + 1 }}</span>
+                <span class="hp-step-text">{{ label }}</span>
               </div>
             </div>
-            <div v-if="success" class="success-state">
-              <span>✓</span>
-              <h2>Lamaran terkirim</h2>
-              <p>{{ success }}</p>
-              <button type="button" class="button" @click="closeApplication">Selesai</button>
-            </div>
-            <form v-else class="application-wizard" @submit.prevent="apply" novalidate>
-              <div v-if="formError" class="form-alert" role="alert">
-                {{ formError }}
+
+            <div class="hp-modal-body">
+              <!-- Success State -->
+              <div v-if="success" class="hp-success-box">
+                <div class="hp-success-icon" aria-hidden="true">&#10003;</div>
+                <h3>Lamaran Berhasil Dikirim</h3>
+                <p>{{ success }}</p>
+                <button type="button" class="hp-btn-primary" @click="closeApplication">
+                  Kembali ke Portal Karir
+                </button>
               </div>
-              <section v-show="step === 1" class="modal-step">
-                <div class="step-heading">
-                  <span>LANGKAH 1 DARI 4</span>
-                  <h3>Profil & Kontak</h3>
-                  <p>Ceritakan informasi dasar dan kontak aktifmu.</p>
-                </div>
-                <div class="modal-form-grid">
-                  <label class="full-field">Nama lengkap
-                    <input v-model.trim="form.name" autocomplete="name" placeholder="Nama sesuai identitas" />
-                    <small v-if="errors.name">{{ errors.name[0] }}</small>
-                  </label>
-                  <label>Email
-                    <input v-model.trim="form.email" type="email" autocomplete="email" placeholder="nama@email.com" />
-                    <small v-if="errors.email">{{ errors.email[0] }}</small>
-                  </label>
-                  <label>Nomor WhatsApp
-                    <input v-model.trim="form.phone" type="tel" autocomplete="tel" inputmode="tel"
-                      placeholder="0812 3456 7890" />
-                    <small v-if="errors.phone">{{ errors.phone[0] }}</small>
-                  </label>
-                  <label>Status pernikahan
-                    <select v-model="form.marital_status">
-                      <option value="" disabled>Pilih status</option>
-                      <option>Belum Menikah</option>
-                      <option>Menikah</option>
-                      <option>Duda / Janda</option>
-                    </select>
-                    <small v-if="errors.marital_status">{{ errors.marital_status[0] }}</small>
-                  </label>
-                  <label>Orang yang dikenal <span class="optional">Opsional</span>
-                    <input v-model.trim="form.known_person" placeholder="Nama kerabat jika ada" />
-                  </label>
-                  <label class="full-field">Perusahaan sebelumnya <span class="optional">Opsional</span>
-                    <input v-model.trim="form.last_company" placeholder="Nama perusahaan terakhir" />
-                  </label>
-                </div>
-              </section>
-              <section v-show="step === 2" class="modal-step">
-                <div class="step-heading">
-                  <span>LANGKAH 2 DARI 4</span>
-                  <h3>Pendidikan & Finansial</h3>
-                  <p>Lengkapi latar belakang dan ekspektasi kariermu.</p>
-                </div>
-                <div class="modal-form-grid">
-                  <label>Pendidikan terakhir
-                    <select v-model="form.education_level">
-                      <option value="" disabled>Pilih pendidikan</option>
-                      <option>SMK</option>
-                      <option>SMA</option>
-                      <option>D3</option>
-                      <option>D4</option>
-                      <option>S1</option>
-                    </select>
-                    <small v-if="errors.education_level">{{ errors.education_level[0] }}</small>
-                  </label>
-                  <label>Jurusan pendidikan
-                    <input v-model.trim="form.education_major" placeholder="Contoh: Teknik Informatika" />
-                    <small v-if="errors.education_major">{{ errors.education_major[0] }}</small>
-                  </label>
-                  <label>Gaji saat ini
-                    <div class="money-input">
-                      <span>Rp</span>
-                      <input :value="formatSalary(form.previous_salary)" inputmode="numeric" placeholder="5.000.000"
-                        @input="updateSalary('previous_salary', $event.target.value)" />
-                    </div>
-                    <small v-if="errors.previous_salary">{{ errors.previous_salary[0] }}</small>
-                  </label>
-                  <label>Gaji yang diharapkan
-                    <div class="money-input">
-                      <span>Rp</span>
-                      <input :value="formatSalary(form.expected_salary)" inputmode="numeric" placeholder="7.000.000"
-                        @input="updateSalary('expected_salary', $event.target.value)" />
-                    </div>
-                    <small v-if="errors.expected_salary">{{ errors.expected_salary[0] }}</small>
-                  </label>
-                  <label>Info lowongan dari
-                    <select v-model="form.referred_from">
-                      <option value="" disabled>Pilih sumber info</option>
-                      <option>LinkedIn</option>
-                      <option>JobStreet</option>
-                      <option>Indeed</option>
-                      <option>Instagram</option>
-                      <option>Website Resmi</option>
-                      <option>Lainnya</option>
-                    </select>
-                    <small v-if="errors.referred_from">{{ errors.referred_from[0] }}</small>
-                  </label>
-                  <label class="file-field">CV / Resume (PDF, maks. 5 MB)
-                    <input type="file" accept="application/pdf,.pdf" @change="onFile" />
-                    <span>{{ form.resume?.name || 'Pilih file PDF' }}</span>
-                    <small v-if="errors.resume">{{ errors.resume[0] }}</small>
-                  </label>
-                </div>
-              </section>
-              <section v-show="step === 3" class="modal-step">
-                <div class="step-heading">
-                  <span>LANGKAH 3 DARI 4</span>
-                  <h3>Detail Pekerjaan & Pertanyaan</h3>
-                  <p>Isi pengalaman serta pertanyaan kualifikasi lowongan ini.</p>
-                </div>
-                <div class="modal-form-grid">
-                  <label class="full-field">Pengalaman di posisi ini berapa tahun?
-                    <select v-model="form.years_of_experience">
-                      <option value="" disabled>Pilih durasi pengalaman</option>
-                      <option>&lt; 1 Tahun</option>
-                      <option>1 - 2 Tahun</option>
-                      <option>3 - 5 Tahun</option>
-                      <option>5 - 10 Tahun</option>
-                      <option>&gt; 10 Tahun</option>
-                      <option>Belum berpengalaman</option>
-                    </select>
-                    <small v-if="errors.years_of_experience">{{ errors.years_of_experience[0] }}</small>
-                  </label>
 
-                  <label class="full-field">Bersedia bekerja di Bandung?
-                    <select v-model="form.willing_to_work_in_bandung">
-                      <option value="Ya">Ya, bersedia</option>
-                      <option value="Tidak">Tidak bersedia</option>
-                    </select>
-                    <small v-if="errors.willing_to_work_in_bandung">{{ errors.willing_to_work_in_bandung[0] }}</small>
-                  </label>
+              <!-- 4-Step Wizard Form -->
+              <form v-else id="career-application-form" novalidate @submit.prevent="executeApply">
+                <div v-if="formError" class="hp-form-alert" role="alert">
+                  {{ formError }}
+                </div>
 
-                  <template v-if="Array.isArray(vacancy.custom_questions) && vacancy.custom_questions.length">
-                    <div v-for="q in vacancy.custom_questions" :key="q.id || q.question" class="full-field">
-                      <label class="full-field">
-                        {{ q.question }} <span v-if="!q.required" class="optional">Opsional</span>
-                        <select v-if="q.type === 'select'" v-model="form.custom_answers[q.id || q.question]">
+                <!-- Step 1 -->
+                <section v-show="step === 1" class="hp-step-section">
+                  <div class="hp-step-head">
+                    <h3>1. Profil dan Kontak</h3>
+                    <p>Isi data diri dan nomor WhatsApp aktif untuk koordinasi jadwal seleksi.</p>
+                  </div>
+                  <div class="hp-form-grid">
+                    <div class="hp-field hp-field-full">
+                      <label for="f-name">Nama Lengkap <span class="hp-req">*</span></label>
+                      <input
+                        id="f-name"
+                        v-model.trim="form.name"
+                        type="text"
+                        autocomplete="name"
+                        placeholder="Nama sesuai KTP"
+                        class="hp-input"
+                      />
+                      <small v-if="errors.name" class="hp-field-err">{{ errors.name[0] }}</small>
+                    </div>
+
+                    <div class="hp-field">
+                      <label for="f-email">Email <span class="hp-req">*</span></label>
+                      <input
+                        id="f-email"
+                        v-model.trim="form.email"
+                        type="email"
+                        autocomplete="email"
+                        placeholder="nama@email.com"
+                        class="hp-input"
+                      />
+                      <small v-if="errors.email" class="hp-field-err">{{ errors.email[0] }}</small>
+                    </div>
+
+                    <div class="hp-field">
+                      <label for="f-phone">Nomor WhatsApp <span class="hp-req">*</span></label>
+                      <input
+                        id="f-phone"
+                        v-model.trim="form.phone"
+                        type="tel"
+                        autocomplete="tel"
+                        inputmode="tel"
+                        placeholder="081234567890"
+                        class="hp-input"
+                      />
+                      <small v-if="errors.phone" class="hp-field-err">{{ errors.phone[0] }}</small>
+                    </div>
+
+                    <div class="hp-field">
+                      <label for="f-marital">Status Pernikahan <span class="hp-req">*</span></label>
+                      <select id="f-marital" v-model="form.marital_status" class="hp-input">
+                        <option value="" disabled>Pilih status</option>
+                        <option value="Belum Menikah">Belum Menikah</option>
+                        <option value="Menikah">Menikah</option>
+                        <option value="Duda / Janda">Duda / Janda</option>
+                      </select>
+                      <small v-if="errors.marital_status" class="hp-field-err">
+                        {{ errors.marital_status[0] }}
+                      </small>
+                    </div>
+
+                    <div class="hp-field">
+                      <label for="f-known">
+                        Kenalan di {{ companyName }} <span class="hp-opt">(Opsional)</span>
+                      </label>
+                      <input
+                        id="f-known"
+                        v-model.trim="form.known_person"
+                        type="text"
+                        placeholder="Nama kerabat jika ada"
+                        class="hp-input"
+                      />
+                    </div>
+
+                    <div class="hp-field hp-field-full">
+                      <label for="f-company">
+                        Perusahaan Terakhir <span class="hp-opt">(Opsional)</span>
+                      </label>
+                      <input
+                        id="f-company"
+                        v-model.trim="form.last_company"
+                        type="text"
+                        placeholder="Nama perusahaan sebelumnya"
+                        class="hp-input"
+                      />
+                    </div>
+                  </div>
+                </section>
+
+                <!-- Step 2 -->
+                <section v-show="step === 2" class="hp-step-section">
+                  <div class="hp-step-head">
+                    <h3>2. Pendidikan, Ekspektasi Gaji, dan CV</h3>
+                    <p>Lampirkan CV terbaru dalam format PDF dengan ukuran maksimal 5 MB.</p>
+                  </div>
+                  <div class="hp-form-grid">
+                    <div class="hp-field">
+                      <label for="f-edu-level">
+                        Pendidikan Terakhir <span class="hp-req">*</span>
+                      </label>
+                      <select id="f-edu-level" v-model="form.education_level" class="hp-input">
+                        <option value="" disabled>Pilih pendidikan</option>
+                        <option value="SMK">SMK</option>
+                        <option value="SMA">SMA</option>
+                        <option value="D3">D3</option>
+                        <option value="D4">D4</option>
+                        <option value="S1">S1</option>
+                      </select>
+                      <small v-if="errors.education_level" class="hp-field-err">
+                        {{ errors.education_level[0] }}
+                      </small>
+                    </div>
+
+                    <div class="hp-field">
+                      <label for="f-edu-major">Jurusan <span class="hp-req">*</span></label>
+                      <input
+                        id="f-edu-major"
+                        v-model.trim="form.education_major"
+                        type="text"
+                        placeholder="Contoh: Teknik Informatika"
+                        class="hp-input"
+                      />
+                      <small v-if="errors.education_major" class="hp-field-err">
+                        {{ errors.education_major[0] }}
+                      </small>
+                    </div>
+
+                    <div class="hp-field">
+                      <label for="f-prev-sal">
+                        Gaji Saat Ini / Terakhir (Rp) <span class="hp-req">*</span>
+                      </label>
+                      <input
+                        id="f-prev-sal"
+                        :value="formatSalary(form.previous_salary)"
+                        type="text"
+                        inputmode="numeric"
+                        placeholder="5.000.000"
+                        class="hp-input"
+                        @input="updateSalary('previous_salary', $event.target.value)"
+                      />
+                      <small v-if="errors.previous_salary" class="hp-field-err">
+                        {{ errors.previous_salary[0] }}
+                      </small>
+                    </div>
+
+                    <div class="hp-field">
+                      <label for="f-exp-sal">
+                        Gaji yang Diharapkan (Rp) <span class="hp-req">*</span>
+                      </label>
+                      <input
+                        id="f-exp-sal"
+                        :value="formatSalary(form.expected_salary)"
+                        type="text"
+                        inputmode="numeric"
+                        placeholder="7.000.000"
+                        class="hp-input"
+                        @input="updateSalary('expected_salary', $event.target.value)"
+                      />
+                      <small v-if="errors.expected_salary" class="hp-field-err">
+                        {{ errors.expected_salary[0] }}
+                      </small>
+                    </div>
+
+                    <div class="hp-field">
+                      <label for="f-source">Info Lowongan Dari <span class="hp-req">*</span></label>
+                      <select id="f-source" v-model="form.referred_from" class="hp-input">
+                        <option value="" disabled>Pilih sumber info</option>
+                        <option value="LinkedIn">LinkedIn</option>
+                        <option value="JobStreet">JobStreet</option>
+                        <option value="Indeed">Indeed</option>
+                        <option value="Instagram">Instagram</option>
+                        <option value="Website Resmi">Website Resmi</option>
+                        <option value="Lainnya">Lainnya</option>
+                      </select>
+                      <small v-if="errors.referred_from" class="hp-field-err">
+                        {{ errors.referred_from[0] }}
+                      </small>
+                    </div>
+
+                    <div class="hp-field">
+                      <label for="f-resume">
+                        Unggah CV (PDF, maks. 5 MB) <span class="hp-req">*</span>
+                      </label>
+                      <label for="f-resume" class="hp-input hp-file-picker">
+                        <span class="hp-file-name">{{
+                          form.resume?.name || 'Pilih berkas PDF...'
+                        }}</span>
+                        <span class="hp-file-cta">Pilih File</span>
+                      </label>
+                      <input
+                        id="f-resume"
+                        type="file"
+                        accept="application/pdf,.pdf"
+                        class="sr-only"
+                        @change="onFile"
+                      />
+                      <small v-if="errors.resume" class="hp-field-err">
+                        {{ errors.resume[0] }}
+                      </small>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- Step 3 -->
+                <section v-show="step === 3" class="hp-step-section">
+                  <div class="hp-step-head">
+                    <h3>3. Pengalaman dan Kesiapan Kerja</h3>
+                    <p>Isi pengalaman serta pertanyaan kualifikasi untuk posisi ini.</p>
+                  </div>
+                  <div class="hp-form-grid">
+                    <div class="hp-field hp-field-full">
+                      <label for="f-exp-years">
+                        Pengalaman di posisi terkait <span class="hp-req">*</span>
+                      </label>
+                      <select id="f-exp-years" v-model="form.years_of_experience" class="hp-input">
+                        <option value="" disabled>Pilih durasi pengalaman</option>
+                        <option value="< 1 Tahun">&lt; 1 Tahun</option>
+                        <option value="1 - 2 Tahun">1 - 2 Tahun</option>
+                        <option value="3 - 5 Tahun">3 - 5 Tahun</option>
+                        <option value="5 - 10 Tahun">5 - 10 Tahun</option>
+                        <option value="> 10 Tahun">&gt; 10 Tahun</option>
+                        <option value="Belum berpengalaman">Belum berpengalaman</option>
+                      </select>
+                      <small v-if="errors.years_of_experience" class="hp-field-err">
+                        {{ errors.years_of_experience[0] }}
+                      </small>
+                    </div>
+
+                    <div class="hp-field hp-field-full">
+                      <label for="f-bandung">
+                        Bersedia bekerja di Bandung? <span class="hp-req">*</span>
+                      </label>
+                      <select
+                        id="f-bandung"
+                        v-model="form.willing_to_work_in_bandung"
+                        class="hp-input"
+                      >
+                        <option value="Ya">Ya, bersedia</option>
+                        <option value="Tidak">Tidak bersedia</option>
+                      </select>
+                      <small v-if="errors.willing_to_work_in_bandung" class="hp-field-err">
+                        {{ errors.willing_to_work_in_bandung[0] }}
+                      </small>
+                    </div>
+
+                    <template
+                      v-if="Array.isArray(vacancy.custom_questions) && vacancy.custom_questions.length"
+                    >
+                      <div
+                        v-for="q in vacancy.custom_questions"
+                        :key="q.id || q.question"
+                        class="hp-field hp-field-full"
+                      >
+                        <label>
+                          {{ q.question }}
+                          <span v-if="q.required" class="hp-req">*</span>
+                          <span v-else class="hp-opt">(Opsional)</span>
+                        </label>
+                        <select
+                          v-if="q.type === 'select'"
+                          v-model="form.custom_answers[q.id || q.question]"
+                          class="hp-input"
+                        >
                           <option value="" disabled>Pilih jawaban</option>
-                          <option v-for="opt in (Array.isArray(q.options) ? q.options : (q.options ? q.options.split(',') : []))" :key="opt" :value="opt.trim()">
+                          <option
+                            v-for="opt in Array.isArray(q.options)
+                              ? q.options
+                              : q.options
+                                ? q.options.split(',')
+                                : []"
+                            :key="opt"
+                            :value="opt.trim()"
+                          >
                             {{ opt.trim() }}
                           </option>
                         </select>
-                        <textarea v-else-if="q.type === 'textarea'" v-model.trim="form.custom_answers[q.id || q.question]" rows="2" placeholder="Tuliskan jawaban Anda..."></textarea>
-                        <input v-else v-model.trim="form.custom_answers[q.id || q.question]" type="text" placeholder="Jawaban Anda..." />
-                        <small v-if="errors['custom_' + (q.id || q.question)]">{{ errors['custom_' + (q.id || q.question)][0] }}</small>
-                      </label>
-                    </div>
-                  </template>
-                </div>
-              </section>
-              <section v-show="step === 4" class="modal-step">
-                <div class="step-heading">
-                  <span>LANGKAH 4 DARI 4</span>
-                  <h3>Review Lamaran</h3>
-                  <p>Pastikan seluruh informasi sudah benar sebelum dikirim.</p>
-                </div>
-                <div class="review-position">
-                  <small>Posisi yang dilamar</small>
-                  <strong>{{ vacancy.title }}</strong>
-                  <span>{{ vacancy.location || vacancy.department || companyName }}</span>
-                </div>
-                <div class="review-section">
-                  <div class="review-title">
-                    <h4>Profil & Kontak</h4>
-                    <button type="button" @click="step = 1">Ubah</button>
-                  </div>
-                  <dl>
-                    <div>
-                      <dt>Nama lengkap</dt>
-                      <dd>{{ form.name }}</dd>
-                    </div>
-                    <div>
-                      <dt>Email</dt>
-                      <dd>{{ form.email }}</dd>
-                    </div>
-                    <div>
-                      <dt>Nomor WhatsApp</dt>
-                      <dd>{{ form.phone }}</dd>
-                    </div>
-                    <div>
-                      <dt>Status pernikahan</dt>
-                      <dd>{{ form.marital_status }}</dd>
-                    </div>
-                    <div>
-                      <dt>Orang yang dikenal</dt>
-                      <dd>{{ form.known_person || '-' }}</dd>
-                    </div>
-                    <div>
-                      <dt>Perusahaan sebelumnya</dt>
-                      <dd>{{ form.last_company || '-' }}</dd>
-                    </div>
-                  </dl>
-                </div>
-                <div class="review-section">
-                  <div class="review-title">
-                    <h4>Pendidikan & Finansial</h4>
-                    <button type="button" @click="step = 2">Ubah</button>
-                  </div>
-                  <dl>
-                    <div>
-                      <dt>Pendidikan</dt>
-                      <dd>{{ form.education_level }} — {{ form.education_major }}</dd>
-                    </div>
-                    <div>
-                      <dt>Gaji saat ini</dt>
-                      <dd>Rp {{ formatSalary(form.previous_salary) }}</dd>
-                    </div>
-                    <div>
-                      <dt>Gaji yang diharapkan</dt>
-                      <dd>Rp {{ formatSalary(form.expected_salary) }}</dd>
-                    </div>
-                    <div>
-                      <dt>Sumber informasi</dt>
-                      <dd>{{ form.referred_from }}</dd>
-                    </div>
-                    <div>
-                      <dt>CV / Resume</dt>
-                      <dd>{{ form.resume?.name }}</dd>
-                    </div>
-                  </dl>
-                </div>
-                <div class="review-section">
-                  <div class="review-title">
-                    <h4>Detail Pekerjaan & Pertanyaan</h4>
-                    <button type="button" @click="step = 3">Ubah</button>
-                  </div>
-                  <dl>
-                    <div>
-                      <dt>Pengalaman di posisi ini</dt>
-                      <dd>{{ form.years_of_experience || '-' }}</dd>
-                    </div>
-                    <div>
-                      <dt>Bersedia bekerja di Bandung</dt>
-                      <dd>{{ form.willing_to_work_in_bandung || '-' }}</dd>
-                    </div>
-                    <template v-if="Array.isArray(vacancy.custom_questions) && vacancy.custom_questions.length">
-                      <div v-for="q in vacancy.custom_questions" :key="q.id || q.question">
-                        <dt>{{ q.question }}</dt>
-                        <dd>{{ form.custom_answers[q.id || q.question] || '-' }}</dd>
+                        <textarea
+                          v-else-if="q.type === 'textarea'"
+                          v-model.trim="form.custom_answers[q.id || q.question]"
+                          rows="2"
+                          placeholder="Tuliskan jawaban Anda..."
+                          class="hp-input"
+                        ></textarea>
+                        <input
+                          v-else
+                          v-model.trim="form.custom_answers[q.id || q.question]"
+                          type="text"
+                          placeholder="Jawaban Anda..."
+                          class="hp-input"
+                        />
+                        <small
+                          v-if="errors['custom_' + (q.id || q.question)]"
+                          class="hp-field-err"
+                        >
+                          {{ errors['custom_' + (q.id || q.question)][0] }}
+                        </small>
                       </div>
                     </template>
-                  </dl>
-                </div>
-                <div class="review-consent">
-                  Dengan mengirim lamaran, Anda menyetujui pemrosesan data untuk kebutuhan
-                  recruitment.
-                </div>
-              </section>
-              <label class="honeypot" aria-hidden="true">Website<input v-model="form.website" tabindex="-1"
-                  autocomplete="off" /></label>
-              <footer class="modal-actions">
-                <button v-if="step > 1" type="button" class="button-secondary" @click="previousStep">
-                  ← Kembali
-                </button>
-                <span v-else></span>
-                <button v-if="step < 4" type="button" class="button" @click="nextStep">
-                  Lanjut →
-                </button>
-                <button v-else class="button" :disabled="submitting">
-                  {{ submitting ? 'Mengirim...' : 'Kirim lamaran' }} →
-                </button>
-              </footer>
-            </form>
-          </div>
-        </div>
-      </Teleport>
+                  </div>
+                </section>
 
-      <!-- Custom Confirmation Modal -->
-      <Teleport to="body">
-        <div v-if="showConfirmModal" class="career-modal-overlay" role="dialog" aria-modal="true">
-          <div class="career-modal-card">
-            <header class="career-modal-header">
-              <h3>Konfirmasi Kirim Lamaran Pekerjaan</h3>
-              <button type="button" class="career-modal-close" @click="showConfirmModal = false">
-                <span class="i-lucide-x"></span>
-              </button>
-            </header>
+                <!-- Step 4: Review & Confirmation -->
+                <section v-show="step === 4" class="hp-step-section">
+                  <div class="hp-step-head">
+                    <h3>4. Tinjau dan Kirim Lamaran</h3>
+                    <p>
+                      Periksa kembali seluruh data sebelum dikirim. Lamaran yang terkirim bersifat
+                      final.
+                    </p>
+                  </div>
 
-            <div class="career-modal-body">
-              <p>
-                Anda akan mengirimkan berkas lamaran pekerjaan untuk posisi
-                <strong class="highlight-title">{{ vacancy?.title }}</strong>
-                .
-              </p>
+                  <div class="hp-review-box">
+                    <div class="hp-review-head">
+                      <h4>Profil dan Kontak</h4>
+                      <button type="button" class="hp-review-edit" @click="jumpToStep(1)">
+                        Ubah
+                      </button>
+                    </div>
+                    <dl class="hp-review-grid">
+                      <div>
+                        <dt>Posisi</dt>
+                        <dd>{{ vacancy.title }}</dd>
+                      </div>
+                      <div>
+                        <dt>Nama Lengkap</dt>
+                        <dd>{{ form.name }}</dd>
+                      </div>
+                      <div>
+                        <dt>Email</dt>
+                        <dd>{{ form.email }}</dd>
+                      </div>
+                      <div>
+                        <dt>Nomor WhatsApp</dt>
+                        <dd>{{ form.phone }}</dd>
+                      </div>
+                      <div>
+                        <dt>Status Pernikahan</dt>
+                        <dd>{{ form.marital_status }}</dd>
+                      </div>
+                      <div>
+                        <dt>Perusahaan Terakhir</dt>
+                        <dd>{{ form.last_company || '-' }}</dd>
+                      </div>
+                    </dl>
+                  </div>
 
-              <div class="career-warning-box">
-                <p class="warning-title"><span class="i-lucide-alert-triangle"></span> PENTING:</p>
-                <p>
-                  Pastikan seluruh informasi pribadi, detail kontak, dan berkas CV Anda sudah terisi
-                  dengan benar. Lamaran yang sudah dikirim bersifat final dan tidak dapat diubah
-                  kembali.
-                </p>
-              </div>
+                  <div class="hp-review-box">
+                    <div class="hp-review-head">
+                      <h4>Pendidikan, Finansial, dan CV</h4>
+                      <button type="button" class="hp-review-edit" @click="jumpToStep(2)">
+                        Ubah
+                      </button>
+                    </div>
+                    <dl class="hp-review-grid">
+                      <div>
+                        <dt>Pendidikan</dt>
+                        <dd>{{ form.education_level }}, {{ form.education_major }}</dd>
+                      </div>
+                      <div>
+                        <dt>Gaji Saat Ini</dt>
+                        <dd>Rp {{ formatSalary(form.previous_salary) }}</dd>
+                      </div>
+                      <div>
+                        <dt>Gaji Diharapkan</dt>
+                        <dd>Rp {{ formatSalary(form.expected_salary) }}</dd>
+                      </div>
+                      <div>
+                        <dt>Sumber Informasi</dt>
+                        <dd>{{ form.referred_from }}</dd>
+                      </div>
+                      <div>
+                        <dt>Berkas CV</dt>
+                        <dd>{{ form.resume?.name || '-' }}</dd>
+                      </div>
+                    </dl>
+                  </div>
 
-              <label class="career-checkbox-label">
-                <input v-model="confirmChecked" type="checkbox" class="career-checkbox" />
-                <span class="checkbox-text">
-                  Saya menyatakan bahwa data lamaran saya sudah benar dan siap untuk dikirim.
-                </span>
-              </label>
+                  <div class="hp-review-box">
+                    <div class="hp-review-head">
+                      <h4>Pengalaman dan Kesiapan</h4>
+                      <button type="button" class="hp-review-edit" @click="jumpToStep(3)">
+                        Ubah
+                      </button>
+                    </div>
+                    <dl class="hp-review-grid">
+                      <div>
+                        <dt>Pengalaman Terkait</dt>
+                        <dd>{{ form.years_of_experience || '-' }}</dd>
+                      </div>
+                      <div>
+                        <dt>Bersedia di Bandung</dt>
+                        <dd>{{ form.willing_to_work_in_bandung || '-' }}</dd>
+                      </div>
+                      <template
+                        v-if="
+                          Array.isArray(vacancy.custom_questions) && vacancy.custom_questions.length
+                        "
+                      >
+                        <div v-for="q in vacancy.custom_questions" :key="q.id || q.question">
+                          <dt>{{ q.question }}</dt>
+                          <dd>{{ form.custom_answers[q.id || q.question] || '-' }}</dd>
+                        </div>
+                      </template>
+                    </dl>
+                  </div>
+
+                  <div class="hp-warning-box">
+                    <strong>Penting:</strong> Pastikan nomor WhatsApp, alamat email, dan berkas CV
+                    Anda sudah benar. Lamaran yang sudah dikirim tidak dapat diubah kembali.
+                  </div>
+
+                  <label class="hp-confirm-check">
+                    <input v-model="confirmChecked" type="checkbox" />
+                    <span>
+                      Saya menyatakan data lamaran di atas sudah benar dan menyetujui pemrosesan
+                      data untuk kebutuhan rekrutmen {{ companyName }}.
+                    </span>
+                  </label>
+                </section>
+
+                <label class="hp-honeypot" aria-hidden="true">
+                  Website
+                  <input v-model="form.website" tabindex="-1" autocomplete="off" />
+                </label>
+              </form>
             </div>
 
-            <footer class="career-modal-footer">
-              <button type="button" class="button button-secondary" @click="showConfirmModal = false">
-                Batal
+            <footer v-if="!success" class="hp-modal-footer">
+              <button
+                type="button"
+                class="hp-btn-secondary hp-btn-sm"
+                :style="{ visibility: step > 1 ? 'visible' : 'hidden' }"
+                @click="previousStep"
+              >
+                Kembali
               </button>
-              <button type="button" class="button button-primary" :disabled="!confirmChecked" @click="executeApply">
-                Ya, Kirim Sekarang
+
+              <button
+                v-if="step < 4"
+                type="button"
+                class="hp-btn-primary hp-btn-sm"
+                @click="nextStep"
+              >
+                Lanjutkan
+              </button>
+              <button
+                v-else
+                type="submit"
+                form="career-application-form"
+                class="hp-btn-primary hp-btn-sm"
+                :disabled="!confirmChecked || submitting"
+              >
+                {{ submitting ? 'Mengirim...' : 'Kirim Lamaran' }}
               </button>
             </footer>
           </div>
@@ -966,447 +1327,868 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
-.career-detail-container {
-  min-height: 100vh;
-  width: 100%;
-  font-family: 'Inter', sans-serif;
-  color: #0f172a;
-  background: transparent;
-  padding-bottom: 100px;
-  overflow-x: hidden;
+.hp-detail-state {
+  padding-block: 48px 72px;
 }
 
-/* Hero section / Header banner */
-.vacancy-detail-hero {
-  padding-top: 50px;
-  padding-bottom: 10px;
-}
-
-.back-link-btn {
-  display: inline-block;
-  font-size: 13px;
-  font-weight: 700;
-  color: #64748b;
-  text-decoration: none;
-  margin-bottom: 24px;
-  transition: color 0.15s ease;
-}
-
-.back-link-btn:hover {
-  color: #2563eb;
-}
-
-.category-eyebrow {
-  display: block;
-  font-size: 11px;
-  font-weight: 800;
-  color: #2563eb;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  margin-bottom: 12px;
-  padding-left: 10px;
-}
-
-.vacancy-title-header {
-  font-size: clamp(28px, 4.5vw, 42px);
-  font-weight: 800;
-  color: #0f172a;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  margin: 0 0 20px;
-  padding-left: 10px;
-}
-
-.chips-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.glass-pill-badge {
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  color: #475569;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 6px 14px;
-  border-radius: 9999px;
-  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.02);
-}
-
-/* Two column layout */
-.two-col-grid {
-  display: grid;
-  grid-template-columns: 1.8fr 1fr;
-  gap: 40px;
-  align-items: start;
-}
-
-/* Left column content styling */
-.job-content-details {
-  background: rgba(255, 255, 255, 0.5);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 24px;
-  padding: 40px;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.03);
-  min-width: 0;
-  overflow: hidden;
-}
-
-.content-block {
-  margin-bottom: 36px;
-}
-
-.content-block:last-child {
-  margin-bottom: 0;
-}
-
-.section-subheading {
-  font-size: 18px;
-  font-weight: 800;
-  color: #0f172a;
-  margin: 0 0 16px;
-  letter-spacing: -0.01em;
-}
-
-.prose-paragraph {
-  font-size: 14.5px;
-  line-height: 1.7;
-  color: #475569;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.checkmark-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.checkmark-list li {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.checkmark-symbol {
-  color: #059669;
-  font-weight: 900;
-  font-size: 15px;
-  line-height: 1.4;
-}
-
-.list-item-text {
-  font-size: 14px;
-  line-height: 1.55;
-  color: #475569;
-}
-
-/* Right column sidebar widgets */
-.sidebar-column {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  position: sticky;
-  top: 100px;
-}
-
-/* Apply CTA Card */
-.application-cta-premium-card {
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 20px;
-  padding: 30px;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.04);
-}
-
-.interest-eyebrow {
-  display: block;
-  font-size: 10px;
-  font-weight: 800;
-  color: #2563eb;
-  letter-spacing: 0.1em;
-  margin-bottom: 12px;
-}
-
-.steps-heading {
-  font-size: 22px;
-  font-weight: 800;
-  color: #0f172a;
-  margin: 0 0 8px;
-  letter-spacing: -0.02em;
-}
-
-.steps-subtext {
-  font-size: 12.5px;
-  line-height: 1.65;
-  color: #64748b;
-  margin: 0 0 24px;
-}
-
-.steps-list {
+.hp-detail-skeleton {
+  padding: 28px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  margin-bottom: 24px;
 }
 
-.step-item-box {
+.hp-state-actions {
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  background: rgba(255, 255, 255, 0.7);
-  border: 1px solid rgba(15, 23, 42, 0.04);
-  padding: 14px;
-  border-radius: 14px;
-  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.01);
-}
-
-.step-num-circle {
-  display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #2563eb;
-  color: white;
-  font-weight: 800;
-  font-size: 11px;
-  flex-shrink: 0;
-  margin-top: 2px;
+  gap: 10px;
 }
 
-.step-details {
+.hp-detail-page {
+  padding-bottom: 84px;
+}
+
+.hp-detail-hero {
+  padding-block: 32px 40px;
   display: flex;
   flex-direction: column;
+  gap: 20px;
 }
 
-.step-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.step-desc {
-  font-size: 11px;
-  color: #64748b;
-  margin-top: 2px;
-  line-height: 1.4;
-}
-
-.royal-blue-cta-btn {
-  width: 100%;
-  padding: 14px;
-  font-size: 14px;
-  font-weight: 700;
-  background: #2563eb;
-  color: white;
-  border: none;
-  border-radius: 12px;
-  cursor: pointer;
-  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.25);
-  transition: all 0.2s ease;
-}
-
-.royal-blue-cta-btn:hover {
-  background: #1d4ed8;
-  transform: translateY(-1px);
-  box-shadow: 0 12px 26px rgba(37, 99, 235, 0.3);
-}
-
-.security-privacy-note {
-  font-size: 11px;
-  color: #94a3b8;
-  text-align: center;
-  margin: 12px 0 0;
-}
-
-/* Summary Info Card (New) */
-.summary-info-card {
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 20px;
-  padding: 24px;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.04);
+.hp-breadcrumb {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.info-row {
-  display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   align-items: center;
-  font-size: 13px;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.04);
-  padding-bottom: 10px;
-}
-
-.info-row:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.info-label {
-  color: #64748b;
-  font-weight: 500;
-}
-
-.info-value {
-  color: #0f172a;
-  font-weight: 700;
-  text-align: right;
-}
-
-/* Horizontal tabs container style */
-.tabs-container {
-  display: flex;
   gap: 8px;
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 9999px;
-  padding: 6px;
-  margin-bottom: 30px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  /* Hide scrollbar */
-  flex-wrap: nowrap;
-  white-space: nowrap;
+  font-size: 12.5px;
+  color: #bfdbfe;
 }
 
-.tabs-container::-webkit-scrollbar {
+.hp-breadcrumb a:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+.hp-breadcrumb .is-current {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.hp-detail-hero-row {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.hp-detail-hero-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hp-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hp-detail-dept-chip {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background-color: rgba(29, 78, 216, 0.45);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  color: #dbeafe;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hp-detail-new-chip {
+  padding: 4px 9px;
+  border-radius: 6px;
+  background-color: #166534;
+  color: #dcfce7;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hp-detail-title {
+  margin: 0;
+  font-size: clamp(26px, 4vw, 38px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: #ffffff;
+}
+
+.hp-detail-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 13.5px;
+  color: #dbeafe;
+}
+
+.hp-detail-facts strong {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.hp-fact-sep {
+  color: #60a5fa;
+}
+
+.hp-detail-hero-cta {
   display: none;
 }
 
-.tab-btn {
-  border: none;
+/* Body Layout */
+.hp-detail-body {
+  padding-top: 32px;
+}
+
+.hp-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.hp-detail-article {
+  overflow: hidden;
+  min-width: 0;
+}
+
+.hp-tabs-bar {
+  border-bottom: 1px solid var(--hp-border);
+  padding-inline: 16px;
+  overflow-x: auto;
+}
+
+.hp-tabs-list {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.hp-tab-btn {
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
   background: transparent;
-  color: #64748b;
-  font-size: 13.5px;
-  font-weight: 700;
-  padding: 10px 20px;
-  border-radius: 9999px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  flex: 0 0 auto;
-}
-
-.tab-btn:hover:not(.active) {
-  color: #0f172a;
-  background: rgba(255, 255, 255, 0.5);
-}
-
-.tab-btn.active {
-  background: #2563eb;
-  color: white;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
-}
-
-/* Highlight boxes & Tags list styling */
-.highlight-box-tertarik {
-  background: rgba(244, 114, 182, 0.06);
-  border-left: 4px solid #db2777;
-  padding: 16px;
-  border-radius: 0 12px 12px 0;
-  margin-top: 24px;
-}
-
-.highlight-box-tertarik strong {
-  font-size: 13.5px;
-  color: #db2777;
-  display: block;
-  margin-bottom: 4px;
-}
-
-.highlight-text {
+  color: var(--hp-ink-muted);
   font-size: 14px;
-  line-height: 1.5;
-  color: #475569;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.hp-tab-btn:hover {
+  color: var(--hp-ink);
+}
+
+.hp-tab-btn[aria-selected='true'] {
+  color: var(--hp-brand-link);
+  border-bottom-color: var(--hp-brand-link);
+}
+
+.hp-tab-panel {
+  padding: 24px 20px;
+}
+
+.hp-panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.hp-panel-heading {
   margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--hp-ink);
 }
 
-.tags-group-section {
-  margin-top: 24px;
+.hp-prose {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--hp-ink-secondary);
+  white-space: pre-line;
 }
 
-.tags-section-title {
-  font-size: 12px;
+.hp-highlight-box {
+  padding: 16px;
+  border-radius: 10px;
+  background-color: var(--hp-brand-soft);
+  border: 1px solid var(--hp-brand-border);
+  color: var(--hp-ink);
+  font-size: 14px;
+}
+
+.hp-highlight-box p {
+  margin: 6px 0 0;
+  color: var(--hp-ink-secondary);
+}
+
+.hp-skill-box {
+  padding: 16px;
+  border-radius: 10px;
+  background-color: var(--hp-surface-subtle);
+  border: 1px solid var(--hp-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hp-skill-label {
+  font-size: 11.5px;
   font-weight: 700;
   text-transform: uppercase;
-  color: #64748b;
-  margin-bottom: 10px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+  color: var(--hp-ink-muted);
 }
 
-.tags-row-flex {
+.hp-skill-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.tech-tag {
-  background: rgba(37, 99, 235, 0.08);
-  color: #2563eb;
-  border: 1px solid rgba(37, 99, 235, 0.15);
+.hp-skill-chip {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background-color: var(--hp-brand-soft);
+  border: 1px solid var(--hp-brand-border);
+  color: var(--hp-brand-link);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.hp-skill-chip.is-muted {
+  background-color: var(--hp-surface-muted);
+  border-color: var(--hp-border);
+  color: var(--hp-ink-secondary);
+}
+
+.hp-check-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hp-check-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--hp-ink-secondary);
+}
+
+.hp-check-mark {
+  margin-top: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background-color: var(--hp-brand-soft);
+  color: var(--hp-brand-link);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Sidebar */
+.hp-detail-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.hp-side-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hp-side-title {
+  margin: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--hp-border);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--hp-ink);
+}
+
+.hp-spec-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13.5px;
+}
+
+.hp-spec-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--hp-border);
+}
+
+.hp-spec-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.hp-spec-row dt {
+  color: var(--hp-ink-muted);
+}
+
+.hp-spec-row dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  color: var(--hp-ink);
+}
+
+.hp-apply-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--hp-ink);
+}
+
+.hp-apply-note {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--hp-ink-secondary);
+}
+
+.hp-privacy-copy {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--hp-ink-muted);
+}
+
+/* Related */
+.hp-related-section {
+  margin-top: 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hp-related-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hp-related-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--hp-ink);
+}
+
+.hp-related-all {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--hp-brand-link);
+}
+
+.hp-related-all:hover {
+  text-decoration: underline;
+}
+
+.hp-related-list {
+  overflow: hidden;
+}
+
+.hp-related-row {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--hp-border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hp-related-row:last-child {
+  border-bottom: 0;
+}
+
+.hp-related-row:hover {
+  background-color: var(--hp-surface-subtle);
+}
+
+.hp-related-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hp-related-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--hp-ink);
+}
+
+.hp-related-title:hover {
+  color: var(--hp-brand-link);
+}
+
+.hp-related-meta {
+  font-size: 12.5px;
+  color: var(--hp-ink-muted);
+}
+
+/* Mobile Sticky Apply Bar */
+.hp-mobile-apply-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  background-color: var(--hp-header-bg);
+  border-top: 1px solid var(--hp-border);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hp-mobile-apply-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.hp-mobile-apply-info strong {
+  font-size: 14px;
+  color: var(--hp-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hp-mobile-apply-info span {
+  font-size: 12px;
+  color: var(--hp-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Application Modal */
+.hp-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: rgba(2, 6, 23, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+.hp-modal-card {
+  width: 100%;
+  max-width: 680px;
+  max-height: 92vh;
+  border-radius: 14px;
+  box-shadow: var(--hp-shadow-md);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.hp-modal-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--hp-border);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.hp-modal-heading {
+  min-width: 0;
+}
+
+.hp-modal-kicker {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--hp-brand-link);
+}
+
+.hp-modal-heading h2 {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--hp-ink);
+}
+
+.hp-modal-close {
+  width: 44px;
+  padding: 0;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.hp-stepper {
+  padding: 12px 20px;
+  background-color: var(--hp-surface-subtle);
+  border-bottom: 1px solid var(--hp-border);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.hp-step-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hp-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background-color: var(--hp-surface-muted);
+  color: var(--hp-ink-muted);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hp-step-item.is-active .hp-step-num {
+  background-color: var(--hp-brand);
+  color: #ffffff;
+}
+
+.hp-step-item.is-done .hp-step-num {
+  background-color: var(--hp-success-bg);
+  color: var(--hp-success-text);
+}
+
+.hp-step-text {
+  display: none;
   font-size: 12px;
   font-weight: 600;
-  padding: 6px 12px;
-  border-radius: 8px;
-  display: inline-block;
+  color: var(--hp-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.value-tag {
-  background: rgba(16, 185, 129, 0.08);
-  color: #059669;
-  border: 1px solid rgba(16, 185, 129, 0.15);
+.hp-step-item.is-active .hp-step-text {
+  color: var(--hp-ink);
+}
+
+.hp-modal-body {
+  padding: 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.hp-form-alert {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background-color: var(--hp-danger-bg);
+  color: var(--hp-danger-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.hp-step-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.hp-step-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--hp-ink);
+}
+
+.hp-step-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--hp-ink-muted);
+}
+
+.hp-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.hp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hp-field label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--hp-ink);
+}
+
+.hp-req {
+  color: var(--hp-danger-text);
+}
+
+.hp-opt {
+  font-weight: 400;
+  color: var(--hp-ink-muted);
+}
+
+.hp-field-err {
+  font-size: 12px;
+  color: var(--hp-danger-text);
+}
+
+.hp-file-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-style: dashed;
+  cursor: pointer;
+}
+
+.hp-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--hp-ink-secondary);
+}
+
+.hp-file-cta {
   font-size: 12px;
   font-weight: 600;
-  padding: 6px 12px;
-  border-radius: 8px;
-  display: inline-block;
+  color: var(--hp-brand-link);
+  flex-shrink: 0;
 }
 
-@media (max-width: 991px) {
-  .sidebar-column {
-    position: static;
+/* Review Step */
+.hp-review-box {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background-color: var(--hp-surface-subtle);
+  border: 1px solid var(--hp-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hp-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--hp-border);
+}
+
+.hp-review-head h4 {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--hp-ink-muted);
+}
+
+.hp-review-edit {
+  border: 0;
+  background: transparent;
+  padding: 4px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--hp-brand-link);
+  cursor: pointer;
+}
+
+.hp-review-edit:hover {
+  text-decoration: underline;
+}
+
+.hp-review-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px 16px;
+  font-size: 12.5px;
+}
+
+.hp-review-grid dt {
+  color: var(--hp-ink-muted);
+}
+
+.hp-review-grid dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  color: var(--hp-ink);
+  word-break: break-word;
+}
+
+.hp-warning-box {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background-color: var(--hp-warning-bg);
+  color: var(--hp-warning-text);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.hp-confirm-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--hp-ink-secondary);
+  cursor: pointer;
+}
+
+.hp-confirm-check input {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  accent-color: #1d4ed8;
+  flex-shrink: 0;
+}
+
+.hp-modal-footer {
+  padding: 14px 20px;
+  border-top: 1px solid var(--hp-border);
+  background-color: var(--hp-surface-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.hp-success-box {
+  padding: 24px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.hp-success-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background-color: var(--hp-success-bg);
+  color: var(--hp-success-text);
+  font-size: 24px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hp-success-box h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--hp-ink);
+}
+
+.hp-success-box p {
+  margin: 0;
+  max-width: 440px;
+  font-size: 14px;
+  color: var(--hp-ink-secondary);
+}
+
+@media (min-width: 640px) {
+  .hp-tabs-bar {
+    padding-inline: 24px;
+  }
+  .hp-tab-panel {
+    padding: 28px;
+  }
+  .hp-related-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .hp-step-text {
+    display: inline;
+  }
+  .hp-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hp-field-full {
+    grid-column: 1 / -1;
+  }
+  .hp-review-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 620px) {
-  .job-content-details {
-    padding: 20px;
-    border-radius: 16px;
+@media (min-width: 768px) {
+  .hp-detail-page {
+    padding-bottom: 48px;
   }
-
-  .tabs-container {
-    flex-wrap: wrap;
-    white-space: normal;
-    overflow-x: visible;
-    border-radius: 18px;
-    padding: 8px;
-    justify-content: flex-start;
+  .hp-detail-hero-row {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
   }
+  .hp-detail-hero-cta {
+    display: block;
+    flex-shrink: 0;
+  }
+  .hp-mobile-apply-bar {
+    display: none;
+  }
+}
 
-  .tab-btn {
-    flex: 0 0 auto;
-    text-align: left;
-    padding: 8px 14px;
-    font-size: 12.5px;
+@media (min-width: 1024px) {
+  .hp-detail-grid {
+    grid-template-columns: minmax(0, 8fr) minmax(300px, 4fr);
+    gap: 28px;
+  }
+  .hp-detail-sidebar {
+    position: sticky;
+    top: 84px;
   }
 }
 </style>
