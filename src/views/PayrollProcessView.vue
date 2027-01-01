@@ -61,6 +61,8 @@ const selectedPeriod = computed({
     filters.start_date = startDate
     filters.end_date = endDate
     preview.value = null
+    skippedGenerateRecords.value = []
+    activeTab.value = 'drafts'
     page.value = 1
     await loadDrafts()
   },
@@ -101,7 +103,17 @@ const filteredDrafts = computed(() => {
 const previewFilters = reactive({
   q: '',
   hariMasuk: 'all',
+  generateStatus: 'all',
 })
+const activeTab = ref('drafts')
+const skippedGenerateRecords = ref([])
+
+async function selectTab(tab) {
+  activeTab.value = tab
+  if (tab === 'preview' && !preview.value && !loading.value && filters.start_date && filters.end_date) {
+    await loadPreview()
+  }
+}
 
 const totalPages = computed(() => Math.max(Math.ceil(filteredDrafts.value.length / perPage), 1))
 const paginatedDrafts = computed(() =>
@@ -114,6 +126,12 @@ const hariMasukOptions = [
   { value: 'kurang', label: 'Kurang dari Periode' },
   { value: 'pas', label: 'Pas dengan Periode' },
   { value: 'lebih', label: 'Lebih dari Periode' },
+]
+
+const generateStatusOptions = [
+  { value: 'all', label: 'Semua Status Generate' },
+  { value: 'ready', label: 'Siap Digenerate' },
+  { value: 'blocked', label: 'Tidak Bisa Digenerate' },
 ]
 
 const previewRows = computed(() => {
@@ -132,6 +150,11 @@ const previewRows = computed(() => {
       if (previewFilters.hariMasuk === 'lebih') return masuk > periode
       return true
     })
+  }
+  if (previewFilters.generateStatus === 'ready') {
+    rows = rows.filter((r) => r.can_generate)
+  } else if (previewFilters.generateStatus === 'blocked') {
+    rows = rows.filter((r) => !r.can_generate)
   }
   return rows
 })
@@ -222,10 +245,13 @@ function groupedTotals(draft) {
 }
 
 async function loadPreview() {
+  activeTab.value = 'preview'
   preview.value = null
+  skippedGenerateRecords.value = []
   loading.value = true
   previewFilters.q = ''
   previewFilters.hariMasuk = 'all'
+  previewFilters.generateStatus = 'all'
   previewPage.value = 1
   try {
     preview.value = (await previewHrPayrollProcess({ ...filters })).data
@@ -318,9 +344,18 @@ async function generateDrafts() {
   generatingState.message = `Memproses ${preview.value?.records?.length || 0} karyawan... Mohon tunggu.`
   try {
     const response = await generateHrPayrollDrafts({ ...filters })
-    notifier.success(response.data?.message || 'Payroll berhasil digenerate.')
+    skippedGenerateRecords.value = response.data?.skipped || []
+    if (skippedGenerateRecords.value.length > 0) {
+      notifier.warning(
+        response.data?.message ||
+          `Payroll digenerate, namun ${skippedGenerateRecords.value.length} karyawan dilewati.`,
+      )
+    } else {
+      notifier.success(response.data?.message || 'Payroll berhasil digenerate.')
+    }
     await loadDrafts()
     preview.value = null
+    activeTab.value = 'drafts'
   } catch (error) {
     notifier.error(apiError(error, 'Gagal generate payroll.'))
   } finally {
@@ -689,10 +724,108 @@ onMounted(loadPeriods)
       </div>
     </UCard>
 
-    <div
-      v-if="draftSummary"
-      class="sticky top-[60px] z-10 -mx-4 mb-4 grid gap-4 px-4 py-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6"
-    >
+    <div class="flex flex-wrap items-center gap-2 border-b border-default pb-3">
+      <button
+        type="button"
+        class="inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition"
+        :class="
+          activeTab === 'drafts'
+            ? 'border-primary bg-primary text-white shadow-sm'
+            : 'border-default bg-default text-muted hover:border-primary/40 hover:text-highlighted'
+        "
+        @click="selectTab('drafts')"
+      >
+        <UIcon name="i-lucide-file-spreadsheet" class="size-4" />
+        <span>Hasil Generate Payroll</span>
+        <span
+          class="rounded-full px-2 py-0.5 text-xs font-semibold"
+          :class="activeTab === 'drafts' ? 'bg-white/20 text-white' : 'bg-elevated text-highlighted'"
+        >
+          {{ drafts.length }}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition"
+        :class="
+          activeTab === 'preview'
+            ? 'border-primary bg-primary text-white shadow-sm'
+            : 'border-default bg-default text-muted hover:border-primary/40 hover:text-highlighted'
+        "
+        @click="selectTab('preview')"
+      >
+        <UIcon name="i-lucide-eye" class="size-4" />
+        <span>Preview Absensi &amp; Estimasi</span>
+        <span
+          v-if="preview"
+          class="rounded-full px-2 py-0.5 text-xs font-semibold"
+          :class="activeTab === 'preview' ? 'bg-white/20 text-white' : 'bg-elevated text-highlighted'"
+        >
+          {{ preview.records?.length || 0 }}
+        </span>
+        <span
+          v-if="preview?.summary?.master_incomplete > 0"
+          class="rounded-full px-2 py-0.5 text-xs font-semibold"
+          :class="activeTab === 'preview' ? 'bg-warning text-slate-950' : 'bg-warning/20 text-warning'"
+        >
+          {{ preview.summary.master_incomplete }} tidak siap
+        </span>
+      </button>
+    </div>
+
+    <div v-if="activeTab === 'drafts'" class="space-y-5">
+      <UCard v-if="skippedGenerateRecords.length" class="border border-warning/40 bg-warning/5">
+        <template #header>
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="font-semibold text-warning">
+                {{ skippedGenerateRecords.length }} Karyawan Tidak Masuk Hasil Generate Payroll
+              </h3>
+              <p class="text-xs text-muted">
+                Karyawan di bawah ini dilewati saat generate karena belum memenuhi syarat payroll.
+              </p>
+            </div>
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              label="Tutup"
+              @click="skippedGenerateRecords = []"
+            />
+          </div>
+        </template>
+        <div class="max-h-64 overflow-y-auto">
+          <table class="min-w-full text-sm">
+            <thead class="border-b border-default text-left text-xs text-muted">
+              <tr>
+                <th class="px-3 py-2">Karyawan</th>
+                <th class="px-3 py-2">Alasan Dilewati</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="item in skippedGenerateRecords"
+                :key="item.nik"
+                class="border-b border-default/60"
+              >
+                <td class="px-3 py-2">
+                  <p class="font-medium">{{ item.name || item.nik }}</p>
+                  <p class="text-xs text-muted">{{ item.nik }}</p>
+                </td>
+                <td class="px-3 py-2 text-xs text-error">
+                  {{ (item.errors || []).join(' • ') || 'Tidak memenuhi syarat generate.' }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </UCard>
+
+      <div
+        v-if="draftSummary"
+        class="sticky top-[60px] z-10 -mx-4 mb-4 grid gap-4 px-4 py-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6"
+      >
       <UCard
         ><p class="text-xs text-muted">Payroll Tersimpan</p>
         <p class="mt-1 text-xl font-semibold">{{ draftSummary.total_payrolls }}</p></UCard
@@ -771,7 +904,7 @@ onMounted(loadPeriods)
 
       <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div class="w-full sm:w-1/3">
-          <UFormField label="Cari Nama / NIK">
+          <UFormField label="Cari di Hasil Generate (Nama / NIK)">
             <UInput
               v-model="tableFilters.q"
               icon="i-lucide-search"
@@ -950,7 +1083,54 @@ onMounted(loadPeriods)
       </div>
     </UCard>
 
-    <div v-if="preview" class="space-y-6">
+      <UCard v-else>
+        <div class="flex flex-col items-center justify-center gap-3 py-10 text-center">
+          <UIcon name="i-lucide-file-spreadsheet" class="size-10 text-muted" />
+          <div>
+            <p class="font-semibold text-highlighted">Belum ada hasil generate payroll pada periode ini</p>
+            <p class="mt-1 text-sm text-muted">
+              Buka tab <strong>Preview Absensi &amp; Estimasi</strong> terlebih dahulu untuk memeriksa
+              kehadiran dan estimasi gaji sebelum menekan tombol <strong>Generate Payroll</strong>.
+            </p>
+          </div>
+          <UButton
+            label="Buka Preview Absensi & Estimasi"
+            icon="i-lucide-eye"
+            :loading="loading"
+            @click="loadPreview"
+          />
+        </div>
+      </UCard>
+    </div>
+
+    <div v-if="activeTab === 'preview'" class="space-y-6">
+      <UCard v-if="loading && !preview">
+        <div class="flex flex-col items-center justify-center gap-3 py-10 text-center">
+          <UIcon name="i-lucide-loader-2" class="size-8 animate-spin text-primary" />
+          <p class="text-sm text-muted">Memuat Preview Absensi &amp; Estimasi payroll...</p>
+        </div>
+      </UCard>
+
+      <UCard v-else-if="!preview">
+        <div class="flex flex-col items-center justify-center gap-3 py-10 text-center">
+          <UIcon name="i-lucide-eye" class="size-10 text-muted" />
+          <div>
+            <p class="font-semibold text-highlighted">Preview Absensi &amp; Estimasi belum dimuat</p>
+            <p class="mt-1 text-sm text-muted">
+              Klik tombol di bawah untuk mengecek kehadiran seluruh karyawan dan estimasi NET sebelum
+              generate payroll.
+            </p>
+          </div>
+          <UButton
+            label="Muat Preview Absensi & Estimasi"
+            icon="i-lucide-search"
+            :loading="loading"
+            @click="loadPreview"
+          />
+        </div>
+      </UCard>
+
+      <template v-else>
       <UAlert
         v-if="!canSubmit && preview"
         title="Draft boleh dibuat, tetapi belum boleh disubmit"
@@ -968,8 +1148,8 @@ onMounted(loadPeriods)
       />
       <UAlert
         v-if="preview && preview.summary?.master_incomplete > 0"
-        title="Master Payroll Belum Lengkap"
-        :description="`Terdapat ${preview.summary.master_incomplete} karyawan tidak bisa digenerate karena master payroll belum diisi/tidak valid.`"
+        title="Ada Karyawan Tidak Dapat Digenerate"
+        :description="`Terdapat ${preview.summary.master_incomplete} karyawan yang akan dilewati saat generate (master payroll belum lengkap/nonaktif atau tidak ada hari kerja aktif yang memenuhi syarat). Gunakan filter 'Tidak Bisa Digenerate' di tabel preview untuk melihat alasannya.`"
         color="warning"
         variant="subtle"
         class="mt-3"
@@ -1033,7 +1213,7 @@ onMounted(loadPeriods)
           </div>
         </template>
         <div class="mb-4 grid gap-3 border-b border-default pb-4 lg:grid-cols-3">
-          <UFormField label="Cari Nama / NIK">
+          <UFormField label="Cari di Preview Absensi (Nama / NIK)">
             <UInput
               v-model="previewFilters.q"
               icon="i-lucide-search"
@@ -1046,6 +1226,16 @@ onMounted(loadPeriods)
               class="w-full rounded-lg border border-default bg-default p-2.5 text-sm text-highlighted"
             >
               <option v-for="opt in hariMasukOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </UFormField>
+          <UFormField label="Status Generate">
+            <select
+              v-model="previewFilters.generateStatus"
+              class="w-full rounded-lg border border-default bg-default p-2.5 text-sm text-highlighted"
+            >
+              <option v-for="opt in generateStatusOptions" :key="opt.value" :value="opt.value">
                 {{ opt.label }}
               </option>
             </select>
@@ -1069,7 +1259,17 @@ onMounted(loadPeriods)
                 class="border-b border-default"
               >
                 <td class="px-3 py-3">
-                  <p class="font-medium">{{ record.name }}</p>
+                  <div class="flex items-center gap-2">
+                    <p class="font-medium">{{ record.name }}</p>
+                    <UBadge
+                      v-if="record.employee_status && record.employee_status !== 'AKTIF'"
+                      color="neutral"
+                      variant="subtle"
+                      size="xs"
+                    >
+                      {{ record.employee_status }}
+                    </UBadge>
+                  </div>
                   <p class="text-xs text-muted">{{ record.nik }}</p>
                 </td>
                 <td class="px-3 py-3">
@@ -1077,7 +1277,16 @@ onMounted(loadPeriods)
                 </td>
                 <td class="px-3 py-3">{{ record.extra_off_days }}</td>
                 <td class="px-3 py-3 font-medium">
-                  {{ rupiah(record.calculation?.take_home_pay) }}
+                  <p>{{ rupiah(record.calculation?.take_home_pay) }}</p>
+                  <div v-if="!record.can_generate && record.calculation_errors?.length" class="mt-1 space-y-0.5">
+                    <p
+                      v-for="(err, idx) in record.calculation_errors"
+                      :key="idx"
+                      class="text-xs font-normal text-error"
+                    >
+                      {{ err }}
+                    </p>
+                  </div>
                 </td>
                 <td class="px-3 py-3 text-center">
                   <div class="flex items-center justify-center gap-2">
@@ -1139,6 +1348,7 @@ onMounted(loadPeriods)
           </div>
         </div>
       </UCard>
+      </template>
     </div>
 
     <div v-if="selectedDraft" class="fixed inset-0 z-50 flex items-center justify-center p-4">
