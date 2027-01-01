@@ -152,73 +152,35 @@ onMounted(() => {
     <!-- ARCHITECTURAL NAVY HERO -->
     <section class="hp-navy-band">
       <div class="hp-container hp-hero-inner">
-        <div class="hp-hero-grid">
-          <!-- Left Focal Content -->
-          <div class="hp-hero-copy">
-            <p class="hp-hero-kicker">Portal Rekrutmen Resmi {{ companyName }} (CV. 3 Detik)</p>
-            <h1 class="hp-hero-title">
-              Berkarya di balik pengalaman bermain keluarga terbaik di Bandung.
-            </h1>
-            <p class="hp-hero-subtitle">
-              Seluruh lowongan di halaman ini terhubung langsung dengan sistem HRIS internal
-              {{ companyName }}. Pilih posisi sesuai keahlian Anda dan kirim lamaran tanpa
-              perantara.
-            </p>
+        <div class="hp-hero-copy">
+          <p class="hp-hero-kicker">Portal Rekrutmen Resmi {{ companyName }} (CV. 3 Detik)</p>
+          <h1 class="hp-hero-title">
+            Berkarya di balik pengalaman bermain keluarga terbaik di Bandung.
+          </h1>
+          <p class="hp-hero-subtitle">
+            Temukan lowongan resmi yang sedang dibuka di {{ companyName }}. Pilih posisi sesuai
+            keahlian Anda dan kirim lamaran secara langsung tanpa perantara.
+          </p>
 
-            <form class="hp-hero-search" @submit.prevent="handleHeroSearch">
-              <label for="hero-search-input" class="sr-only">Cari posisi atau departemen</label>
-              <input
-                id="hero-search-input"
-                v-model="heroSearchText"
-                type="search"
-                placeholder="Cari posisi, mis. IT Support, Sales, Gardener..."
-                class="hp-hero-input"
-              />
-              <button type="submit" class="hp-hero-submit">Cari Lowongan</button>
-            </form>
-          </div>
+          <form class="hp-hero-search" @submit.prevent="handleHeroSearch">
+            <label for="hero-search-input" class="sr-only">Cari posisi atau departemen</label>
+            <input
+              id="hero-search-input"
+              v-model="heroSearchText"
+              type="search"
+              placeholder="Cari posisi, mis. IT Support, Sales, Gardener..."
+              class="hp-hero-input"
+            />
+            <button type="submit" class="hp-hero-submit">Cari Lowongan</button>
+          </form>
 
-          <!-- Right Dynamic Summary Panel -->
-          <div class="hp-summary-panel">
-            <div class="hp-summary-head">
-              <div>
-                <div class="hp-summary-title">Ringkasan Rekrutmen Aktif</div>
-                <div class="hp-summary-sub">Data tersinkron langsung dengan HRIS</div>
-              </div>
-              <span class="hp-summary-loc">Bandung</span>
-            </div>
-
-            <dl class="hp-summary-metrics">
-              <div class="hp-metric-box">
-                <dt>Posisi</dt>
-                <dd>{{ loading ? '...' : totalPositions }}</dd>
-              </div>
-              <div class="hp-metric-box">
-                <dt>Departemen</dt>
-                <dd>{{ loading ? '...' : totalDepartments }}</dd>
-              </div>
-              <div class="hp-metric-box">
-                <dt>Penempatan</dt>
-                <dd>{{ loading ? '...' : totalLocations }}</dd>
-              </div>
-            </dl>
-
-            <div v-if="filterOptions.departments?.length" class="hp-quick-depts">
-              <div class="hp-quick-label">Filter cepat per departemen:</div>
-              <div class="hp-quick-list">
-                <button
-                  v-for="dept in filterOptions.departments.slice(0, 6)"
-                  :key="dept"
-                  type="button"
-                  class="hp-quick-btn"
-                  :class="{ 'is-active': filters.department === dept }"
-                  @click="selectDepartment(dept, true)"
-                >
-                  {{ dept }}
-                </button>
-              </div>
-            </div>
-          </div>
+          <p v-if="!loading && !error" class="hp-hero-meta">
+            <span><strong>{{ totalPositions }}</strong> posisi terbuka</span>
+            <span aria-hidden="true" class="hp-hero-meta-sep">|</span>
+            <span><strong>{{ totalDepartments }}</strong> departemen aktif</span>
+            <span aria-hidden="true" class="hp-hero-meta-sep">|</span>
+            <span>Penempatan {{ totalLocations > 1 ? `${totalLocations} lokasi` : 'Bandung' }}</span>
+          </p>
         </div>
       </div>
     </section>
@@ -472,20 +434,14 @@ onMounted(() => {
 
 <style scoped>
 .hp-hero-inner {
-  padding-block: 44px 52px;
-}
-
-.hp-hero-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 32px;
-  align-items: center;
+  padding-block: 36px 40px;
 }
 
 .hp-hero-copy {
+  max-width: 720px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
 }
 
 .hp-hero-kicker {
@@ -497,16 +453,16 @@ onMounted(() => {
 
 .hp-hero-title {
   margin: 0;
-  font-size: clamp(28px, 4.2vw, 42px);
+  font-size: clamp(26px, 4vw, 40px);
   font-weight: 800;
   letter-spacing: -0.025em;
-  line-height: 1.15;
+  line-height: 1.16;
   color: #ffffff;
 }
 
 .hp-hero-subtitle {
   margin: 0;
-  max-width: 580px;
+  max-width: 600px;
   font-size: 15px;
   line-height: 1.6;
   color: #dbeafe;
@@ -517,7 +473,7 @@ onMounted(() => {
   flex-direction: column;
   gap: 10px;
   max-width: 600px;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
 .hp-hero-input {
@@ -559,118 +515,23 @@ onMounted(() => {
   background-color: #1d4ed8;
 }
 
-/* Right Summary Panel */
-.hp-summary-panel {
-  border-radius: 14px;
-  background-color: rgba(11, 22, 44, 0.72);
-  border: 1px solid rgba(147, 197, 253, 0.25);
-  padding: 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.hp-summary-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid rgba(147, 197, 253, 0.2);
-}
-
-.hp-summary-title {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #93c5fd;
-}
-
-.hp-summary-sub {
-  margin-top: 2px;
-  font-size: 13px;
-  color: #dbeafe;
-}
-
-.hp-summary-loc {
-  padding: 4px 10px;
-  border-radius: 6px;
-  background-color: rgba(29, 78, 216, 0.45);
-  border: 1px solid rgba(96, 165, 250, 0.35);
-  color: #dbeafe;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.hp-summary-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0;
-}
-
-.hp-metric-box {
-  border-radius: 10px;
-  background-color: rgba(21, 41, 78, 0.78);
-  border: 1px solid rgba(147, 197, 253, 0.2);
-  padding: 12px;
-}
-
-.hp-metric-box dt {
-  font-size: 12px;
-  font-weight: 500;
-  color: #bfdbfe;
-}
-
-.hp-metric-box dd {
-  margin: 4px 0 0;
-  font-size: 24px;
-  font-weight: 800;
-  color: #ffffff;
-  font-variant-numeric: tabular-nums;
-}
-
-.hp-quick-depts {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.hp-quick-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: #bfdbfe;
-}
-
-.hp-quick-list {
+.hp-hero-meta {
+  margin: 2px 0 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 13px;
+  color: #bfdbfe;
 }
 
-.hp-quick-btn {
-  min-height: 44px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(147, 197, 253, 0.28);
-  background-color: rgba(21, 41, 78, 0.78);
-  color: #e2e8f0;
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.hp-quick-btn:hover {
-  background-color: #1e3a8a;
-}
-
-.hp-quick-btn.is-active {
-  background-color: #2563eb;
-  border-color: #60a5fa;
+.hp-hero-meta strong {
   color: #ffffff;
+  font-weight: 700;
+}
+
+.hp-hero-meta-sep {
+  color: rgba(147, 197, 253, 0.45);
 }
 
 /* Workspace */
@@ -932,11 +793,7 @@ onMounted(() => {
 
 @media (min-width: 1024px) {
   .hp-hero-inner {
-    padding-block: 60px 68px;
-  }
-  .hp-hero-grid {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    gap: 40px;
+    padding-block: 48px 52px;
   }
   .hp-mobile-filter-btn {
     display: none;

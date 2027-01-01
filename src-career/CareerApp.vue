@@ -155,7 +155,7 @@ onBeforeUnmount(() => {
       <div class="hp-container hp-footer-inner">
         <div class="hp-footer-brand">
           <strong>{{ companyName }} Karir</strong>
-          <p>Portal rekrutmen resmi CV. 3 Detik (HomPim Play), Bandung. Terintegrasi dengan HRIS internal.</p>
+          <p>Portal rekrutmen resmi {{ companyName }}, Bandung.</p>
         </div>
         <div class="hp-footer-meta">
           <a href="https://www.hompimplay.id/about-us" target="_blank" rel="noopener noreferrer">

@@ -764,8 +764,7 @@ onBeforeUnmount(() => {
                 Lamar Posisi Ini
               </button>
               <p class="hp-privacy-copy">
-                Data lamaran langsung masuk ke sistem recruitment HRIS dan hanya dapat diakses tim
-                HRD {{ companyName }}.
+                Data dan berkas CV Anda hanya dapat diakses oleh tim rekrutmen {{ companyName }}.
               </p>
             </div>
           </aside>
