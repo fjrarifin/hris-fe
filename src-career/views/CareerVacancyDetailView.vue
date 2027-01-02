@@ -440,14 +440,11 @@ async function executeApply() {
       err.response?.status === 429
         ? 'Terlalu banyak percobaan. Silakan tunggu sebelum mencoba kembali.'
         : err.response?.data?.message || 'Lamaran gagal dikirim. Periksa kembali data Anda.'
-    if (
-      Object.keys(errors.value).some((key) =>
-        ['name', 'email', 'phone', 'marital_status'].includes(key),
-      )
-    ) {
+    const errorKeys = Object.keys(errors.value)
+    if (errorKeys.some((key) => ['name', 'email', 'phone', 'marital_status'].includes(key))) {
       step.value = 1
     } else if (
-      Object.keys(errors.value).some((key) =>
+      errorKeys.some((key) =>
         [
           'education_level',
           'education_major',
@@ -459,7 +456,7 @@ async function executeApply() {
       )
     ) {
       step.value = 2
-    } else {
+    } else if (errorKeys.length > 0) {
       step.value = 3
     }
   } finally {
